@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   display_name text not null,
   avatar_emoji text not null default '🍅',
   avatar_color text not null default '#E85D4A',
+  avatar_url text not null default '',
   share_intent boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

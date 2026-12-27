@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, Sparkles, TrainFront, User as UserIcon } from 'lucide-react';
+import { Camera, Lock, ShieldCheck, Sparkles, TrainFront, User as UserIcon } from 'lucide-react';
 import { api } from '../lib/api';
 import { isSupabaseMode } from '../lib/supabase';
+import { compressAvatarFile, UserAvatar } from './UserAvatar';
 import type { User } from '../types';
 
 const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
@@ -18,6 +19,7 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
   const [displayName, setDisplayName] = useState('');
   const [avatarEmoji, setAvatarEmoji] = useState('🍅');
   const [avatarColor, setAvatarColor] = useState('#E85D4A');
+  const [avatarUrl, setAvatarUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -37,7 +39,8 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
           password,
           displayName: displayName || username.split('@')[0],
           avatarEmoji,
-          avatarColor
+          avatarColor,
+          avatarUrl
         });
         if ('needsEmailConfirm' in res && res.needsEmailConfirm) {
           setInfoMsg('✅ 验证邮件已发送到你的邮箱！请前往收件箱（或垃圾箱）点击确认链接，完成后即可回来登录。');
@@ -175,42 +178,80 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
 
             {mode === 'register' && (
               <div className="p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EDE5D6] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#5C6B70]">选择你的乘客徽章</span>
-                  <span
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-base shadow-sm"
-                    style={{ backgroundColor: avatarColor }}
-                  >
-                    {avatarEmoji}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setAvatarEmoji(em)}
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-base transition cursor-pointer ${
-                        avatarEmoji === em ? 'bg-white ring-2 ring-amber-400 shadow-sm' : 'hover:bg-white/70'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-2 pt-0.5">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setAvatarColor(c)}
-                      className={`w-6 h-6 rounded-full transition cursor-pointer ${
-                        avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E] scale-110' : ''
-                      }`}
-                      style={{ backgroundColor: c }}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <UserAvatar
+                      avatarUrl={avatarUrl}
+                      avatarEmoji={avatarEmoji}
+                      avatarColor={avatarColor}
+                      name={displayName || username}
+                      size="lg"
                     />
-                  ))}
+                    <div>
+                      <div className="text-xs font-bold text-[#1F2A2E]">设置你的头像</div>
+                      <div className="text-[11px] text-[#7A878C]">支持直接上传微信头像或相册图片</div>
+                    </div>
+                  </div>
+                  <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#25363D] hover:bg-[#1A272C] text-white text-xs font-semibold cursor-pointer shrink-0">
+                    <Camera className="w-3.5 h-3.5" />
+                    上传照片
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          const dataUrl = await compressAvatarFile(f);
+                          setAvatarUrl(dataUrl);
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : '图片处理失败');
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
+                {avatarUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setAvatarUrl('')}
+                    className="text-[11px] text-[#7A878C] hover:text-rose-600 underline cursor-pointer"
+                  >
+                    清除照片，改用表情徽章
+                  </button>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setAvatarEmoji(em)}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm transition cursor-pointer ${
+                            avatarEmoji === em ? 'bg-white ring-2 ring-amber-400 shadow-sm' : 'hover:bg-white/70'
+                          }`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      {COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setAvatarColor(c)}
+                          className={`w-5 h-5 rounded-full transition cursor-pointer ${
+                            avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E] scale-110' : ''
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

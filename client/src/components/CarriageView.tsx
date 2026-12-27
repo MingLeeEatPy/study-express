@@ -17,6 +17,7 @@ import {
   Users
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { UserAvatar } from './UserAvatar';
 import type { CarriageMessage, CarriageSummary, Passenger, User } from '../types';
 
 const STATUS_META: Record<Passenger['status'], { label: string; cls: string }> = {
@@ -490,12 +491,13 @@ export const CarriageView: React.FC<Props> = ({
                       >
                         <div className="flex items-center gap-3">
                           <div className="relative">
-                            <div
-                              className="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shadow-sm"
-                              style={{ backgroundColor: p.avatarColor }}
-                            >
-                              {p.avatarEmoji}
-                            </div>
+                            <UserAvatar
+                              avatarUrl={p.avatarUrl}
+                              avatarEmoji={p.avatarEmoji}
+                              avatarColor={p.avatarColor}
+                              name={p.displayName}
+                              size="lg"
+                            />
                             <span
                               className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
                                 p.online ? 'bg-emerald-500' : 'bg-stone-300'
@@ -617,12 +619,14 @@ export const CarriageView: React.FC<Props> = ({
                         m.type === 'nudge' ? 'bg-amber-100/75 border border-amber-200/80' : ''
                       }`}
                     >
-                      <span
-                        className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-xs mt-0.5"
-                        style={{ backgroundColor: m.avatarColor }}
-                      >
-                        {m.avatarEmoji}
-                      </span>
+                      <UserAvatar
+                        avatarUrl={m.avatarUrl}
+                        avatarEmoji={m.avatarEmoji}
+                        avatarColor={m.avatarColor}
+                        name={m.displayName}
+                        size="sm"
+                        className="mt-0.5"
+                      />
                       <div className="min-w-0 flex-1">
                         <span className="font-bold text-[#1F2A2E] mr-1.5">{m.displayName}</span>
                         <span

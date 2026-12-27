@@ -14,6 +14,7 @@ import {
 import { checkpointsOf, mmss, progressOf, type PhaseInfo } from '../lib/schedule';
 import { kernelContent, kernelMinutes, kernelTime, pomoKernels } from '../lib/pomo';
 import { DynamicScene, getThemeMeta, THEMES } from './DynamicScene';
+import { UserAvatar } from './UserAvatar';
 import type { CarriageSummary, DayData, Passenger, Settings, ThemeId } from '../types';
 
 interface Props {
@@ -264,13 +265,15 @@ export const TrainStage: React.FC<Props> = ({
                   <span className="text-emerald-300 font-bold">· {onlinePassengers.length} 人在车上</span>
                   <span className="flex -space-x-1 ml-1">
                     {onlinePassengers.slice(0, 5).map((p) => (
-                      <span
-                        key={p.userId}
-                        title={`${p.displayName}${p.intent ? `：${p.intent}` : ''}`}
-                        className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] ring-1 ring-white/60"
-                        style={{ backgroundColor: p.avatarColor }}
-                      >
-                        {p.avatarEmoji}
+                      <span key={p.userId} title={`${p.displayName}${p.intent ? `：${p.intent}` : ''}`}>
+                        <UserAvatar
+                          avatarUrl={p.avatarUrl}
+                          avatarEmoji={p.avatarEmoji}
+                          avatarColor={p.avatarColor}
+                          name={p.displayName}
+                          size="xs"
+                          className="ring-1 ring-white/70"
+                        />
                       </span>
                     ))}
                   </span>

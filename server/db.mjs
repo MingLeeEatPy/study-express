@@ -20,6 +20,7 @@ db.exec(`
     display_name TEXT NOT NULL,
     avatar_emoji TEXT NOT NULL DEFAULT '🍅',
     avatar_color TEXT NOT NULL DEFAULT '#E85D4A',
+    avatar_url TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user',
     share_intent INTEGER NOT NULL DEFAULT 1,
@@ -98,6 +99,7 @@ db.exec(`
 const safeAlter = (sql) => {
   try { db.exec(sql); } catch { /* column already exists */ }
 };
+safeAlter("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''");
 safeAlter("ALTER TABLE carriages ADD COLUMN passcode TEXT NOT NULL DEFAULT ''");
 safeAlter('ALTER TABLE carriage_members ADD COLUMN today_done INTEGER NOT NULL DEFAULT 0');
 safeAlter('ALTER TABLE carriage_members ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT 12');

@@ -74,6 +74,7 @@ function mapProfile(p: Record<string, unknown>): User {
     displayName: String(p.display_name || p.username || '乘客'),
     avatarEmoji: String(p.avatar_emoji || '🍅'),
     avatarColor: String(p.avatar_color || '#E85D4A'),
+    avatarUrl: String(p.avatar_url || ''),
     role: 'user',
     shareIntent: Boolean(p.share_intent ?? true),
     createdAt: p.created_at ? new Date(String(p.created_at)).getTime() : Date.now()
@@ -103,7 +104,8 @@ export const supabaseApi = {
           username: uname,
           display_name: meta.displayName || uname,
           avatar_emoji: meta.avatarEmoji || '🍅',
-          avatar_color: meta.avatarColor || '#E85D4A'
+          avatar_color: meta.avatarColor || '#E85D4A',
+          ...(meta.avatarUrl ? { avatar_url: meta.avatarUrl } : {})
         })
         .select('*')
         .single();
@@ -134,6 +136,7 @@ export const supabaseApi = {
     displayName: string;
     avatarEmoji: string;
     avatarColor: string;
+    avatarUrl?: string;
   }): Promise<{ user: User | null; deviceName: string; needsEmailConfirm?: boolean }> {
     const email = toEmail(payload.username);
     const uname = payload.username.includes('@') ? payload.username.split('@')[0] : payload.username.trim();
@@ -146,7 +149,8 @@ export const supabaseApi = {
           username: uname,
           displayName: (payload.displayName || uname).trim(),
           avatarEmoji: payload.avatarEmoji || '🍅',
-          avatarColor: payload.avatarColor || '#E85D4A'
+          avatarColor: payload.avatarColor || '#E85D4A',
+          avatarUrl: payload.avatarUrl || ''
         }
       }
     });
@@ -166,6 +170,7 @@ export const supabaseApi = {
         display_name: (payload.displayName || uname).trim(),
         avatar_emoji: payload.avatarEmoji || '🍅',
         avatar_color: payload.avatarColor || '#E85D4A',
+        ...(payload.avatarUrl ? { avatar_url: payload.avatarUrl } : {}),
         share_intent: true
       })
       .select('*')
@@ -186,12 +191,13 @@ export const supabaseApi = {
     return { ok: true };
   },
 
-  async updateProfile(payload: Partial<Pick<User, 'displayName' | 'avatarEmoji' | 'avatarColor' | 'shareIntent'>>): Promise<{ user: User }> {
+  async updateProfile(payload: Partial<Pick<User, 'displayName' | 'avatarEmoji' | 'avatarColor' | 'avatarUrl' | 'shareIntent'>>): Promise<{ user: User }> {
     const uid = await getCurrentUid();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (payload.displayName !== undefined) patch.display_name = payload.displayName;
     if (payload.avatarEmoji !== undefined) patch.avatar_emoji = payload.avatarEmoji;
     if (payload.avatarColor !== undefined) patch.avatar_color = payload.avatarColor;
+    if (payload.avatarUrl !== undefined) patch.avatar_url = payload.avatarUrl;
     if (payload.shareIntent !== undefined) patch.share_intent = payload.shareIntent;
 
     const { data, error } = await supabase!.from('profiles').update(patch).eq('id', uid).select('*').single();
@@ -260,7 +266,7 @@ export const supabaseApi = {
     const uid = await getCurrentUid();
     const { data: rooms, error } = await supabase!
       .from('carriages')
-      .select('*, host:profiles!carriages_host_user_id_fkey(display_name, avatar_emoji), members:carriage_members(user_id)')
+      .select('id, code, name, description, theme, host_user_id, is_public, max_seats, created_at, host:profiles!carriages_host_user_id_fkey(display_name, avatar_emoji), members:carriage_members(user_id)')
       .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
 
@@ -307,13 +313,24 @@ export const supabaseApi = {
       is_public: payload.isPublic,
       max_seats: payload.maxSeats || 24
     };
-    if (passcode) insertRow.passcode = passcode;
     const { data, error } = await supabase!
       .from('carriages')
       .insert(insertRow)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+
+    // Store private group passcode in write-only carriage_secrets vault (never readable via API!)
+    if (passcode) {
+      const { error: secErr } = await supabase!.from('carriage_secrets').insert({
+        carriage_id: data.id,
+        passcode
+      });
+      if (secErr) {
+        // Fallback if user hasn't run v3.2 SQL yet
+        await supabase!.from('carriages').update({ passcode }).eq('id', data.id);
+      }
+    }
 
     await supabase!.from('carriage_members').insert({ carriage_id: data.id, user_id: uid, seat_no: 1 });
     await supabase!.from('carriage_messages').insert({
@@ -332,9 +349,24 @@ export const supabaseApi = {
 
   async joinCarriage(payload: { code?: string; carriageId?: string; passcode?: string }): Promise<{ ok: boolean; carriageId: string; code: string }> {
     const uid = await getCurrentUid();
+
+    // Prefer server-side SECURITY DEFINER RPC when joining by invite code (never exposes passcode to client!)
+    if (payload.code && !payload.carriageId) {
+      const { data: rpcData, error: rpcErr } = await supabase!.rpc('join_carriage_secure', {
+        p_code: payload.code.trim().toUpperCase(),
+        p_passcode: (payload.passcode || '').trim()
+      });
+      if (!rpcErr && rpcData?.carriageId) {
+        return { ok: true, carriageId: String(rpcData.carriageId), code: String(rpcData.code) };
+      }
+      if (rpcErr && !rpcErr.message.includes('Could not find the function')) {
+        throw new Error(rpcErr.message);
+      }
+    }
+
     const q = payload.carriageId
-      ? supabase!.from('carriages').select('*').eq('id', payload.carriageId).maybeSingle()
-      : supabase!.from('carriages').select('*').eq('code', (payload.code || '').trim().toUpperCase()).maybeSingle();
+      ? supabase!.from('carriages').select('id, code, is_public, passcode, max_seats').eq('id', payload.carriageId).maybeSingle()
+      : supabase!.from('carriages').select('id, code, is_public, passcode, max_seats').eq('code', (payload.code || '').trim().toUpperCase()).maybeSingle();
     const { data: room, error } = await q;
     if (error || !room) throw new Error('未找到该车厢/小组，请检查 6 位邀请码');
 
@@ -393,13 +425,13 @@ export const supabaseApi = {
 
     const { data: mems } = await supabase!
       .from('carriage_members')
-      .select('*, profile:profiles(username, display_name, avatar_emoji, avatar_color, share_intent)')
+      .select('*, profile:profiles(username, display_name, avatar_emoji, avatar_color, avatar_url, share_intent)')
       .eq('carriage_id', id)
       .order('seat_no', { ascending: true });
 
     const { data: msgs } = await supabase!
       .from('carriage_messages')
-      .select('id, user_id, type, content, created_at, profile:profiles(display_name, avatar_emoji, avatar_color)')
+      .select('id, user_id, type, content, created_at, profile:profiles(display_name, avatar_emoji, avatar_color, avatar_url)')
       .eq('carriage_id', id)
       .order('created_at', { ascending: false })
       .limit(40);
@@ -414,6 +446,7 @@ export const supabaseApi = {
         displayName: String(p.display_name || '乘客'),
         avatarEmoji: String(p.avatar_emoji || '🍅'),
         avatarColor: String(p.avatar_color || '#E85D4A'),
+        avatarUrl: String(p.avatar_url || ''),
         seatNo: Number(m.seat_no || 1),
         online: m.user_id === uid,
         status: m.user_id === uid ? 'focus' : 'offline',
@@ -436,6 +469,7 @@ export const supabaseApi = {
         displayName: String(p.display_name || '乘客'),
         avatarEmoji: String(p.avatar_emoji || '🍅'),
         avatarColor: String(p.avatar_color || '#E85D4A'),
+        avatarUrl: String(p.avatar_url || ''),
         type: m.type as CarriageMessage['type'],
         content: String(m.content),
         createdAt: new Date(String(m.created_at)).getTime()
@@ -488,7 +522,7 @@ export const supabaseApi = {
     const { data, error } = await supabase!
       .from('carriage_messages')
       .insert({ carriage_id: id, user_id: uid, type, content: content.trim().slice(0, 200) })
-      .select('id, user_id, type, content, created_at, profile:profiles(display_name, avatar_emoji, avatar_color)')
+      .select('id, user_id, type, content, created_at, profile:profiles(display_name, avatar_emoji, avatar_color, avatar_url)')
       .single();
     if (error) throw new Error(error.message);
 
@@ -500,6 +534,7 @@ export const supabaseApi = {
         displayName: String(p.display_name || '乘客'),
         avatarEmoji: String(p.avatar_emoji || '🍅'),
         avatarColor: String(p.avatar_color || '#E85D4A'),
+        avatarUrl: String(p.avatar_url || ''),
         type: data.type as CarriageMessage['type'],
         content: data.content,
         createdAt: new Date(data.created_at).getTime()
@@ -574,7 +609,7 @@ export function subscribeSupabaseCarriage(
         const row = payload.new as Record<string, unknown>;
         const { data: prof } = await supabase
           .from('profiles')
-          .select('display_name, avatar_emoji, avatar_color')
+          .select('display_name, avatar_emoji, avatar_color, avatar_url')
           .eq('id', row.user_id)
           .maybeSingle();
         callbacks.onNewMessage({
@@ -583,6 +618,7 @@ export function subscribeSupabaseCarriage(
           displayName: prof?.display_name || '乘客',
           avatarEmoji: prof?.avatar_emoji || '🍅',
           avatarColor: prof?.avatar_color || '#E85D4A',
+          avatarUrl: String(prof?.avatar_url || ''),
           type: row.type as CarriageMessage['type'],
           content: String(row.content),
           createdAt: new Date(String(row.created_at)).getTime()

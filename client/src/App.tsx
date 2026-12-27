@@ -28,17 +28,44 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { PlanReviewPanel } from './components/PlanReviewPanel';
 import { PomoModal } from './components/PomoModal';
 import { TrainStage } from './components/TrainStage';
+import { UserAvatar } from './components/UserAvatar';
 import type { AppState, CarriageMessage, CarriageSummary, NourishItem, Passenger, User } from './types';
 
 const CLIENT_ID = `cli_${Math.random().toString(36).slice(2, 10)}`;
+const BOOT_CACHE_KEY = 'tt_boot_cache_v1';
+
+function readBootCache(): { user: User; state: AppState } | null {
+  try {
+    const raw = localStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.user?.id && parsed?.state?.settings) return parsed;
+  } catch {
+    // ignore corrupt cache
+  }
+  return null;
+}
+
+function writeBootCache(user: User | null, state: AppState | null) {
+  try {
+    if (!user || !state) {
+      localStorage.removeItem(BOOT_CACHE_KEY);
+      return;
+    }
+    localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ user, state }));
+  } catch {
+    // ignore quota error
+  }
+}
 
 export default function App() {
-  const [booting, setBooting] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
+  const cachedBoot = useRef(readBootCache());
+  const [booting, setBooting] = useState(!cachedBoot.current);
+  const [user, setUser] = useState<User | null>(cachedBoot.current?.user || null);
   const [lanIps, setLanIps] = useState<string[]>([]);
   const [port, setPort] = useState(3800);
 
-  const [state, setState] = useState<AppState | null>(null);
+  const [state, setState] = useState<AppState | null>(cachedBoot.current?.state || null);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'saving' | 'offline'>('synced');
   const [wsConnected, setWsConnected] = useState(false);
 
@@ -127,34 +154,41 @@ export default function App() {
     [loadCarriages, notify]
   );
 
-  // Boot session check
+  // Fast parallel boot + background carriage hydration (eliminates 3-4s waterfall!)
   useEffect(() => {
     (async () => {
       try {
-        const me = await api.me();
+        const [me, st] = await Promise.all([api.me(), api.getState()]);
         setUser(me.user);
         setLanIps(me.lanIps || []);
         setPort(me.port || 3800);
-        const st = await api.getState();
         setState(st.state);
-        const list = await loadCarriages();
-        const pinnedId = localStorage.getItem('tt_pinned_carriage');
-        const savedId = localStorage.getItem('tt_last_carriage');
-        const target =
-          list.find((c) => c.id === pinnedId && c.isMember) ||
-          list.find((c) => c.id === savedId && c.isMember) ||
-          list.find((c) => c.isMember);
-        if (target) {
-          await selectCarriage(target.id);
-        }
-        // Auto-open onboarding guide once for first-time users
+        writeBootCache(me.user, st.state);
+        setBooting(false);
+
         const seenKey = `tt_onboarding_v1_${me.user.id}`;
         if (!localStorage.getItem(seenKey)) {
           setGuideOpen(true);
         }
+
+        // Hydrate carriages asynchronously without blocking initial paint
+        loadCarriages()
+          .then((list) => {
+            const pinnedId = localStorage.getItem('tt_pinned_carriage');
+            const savedId = localStorage.getItem('tt_last_carriage');
+            const target =
+              list.find((c) => c.id === pinnedId && c.isMember) ||
+              list.find((c) => c.id === savedId && c.isMember) ||
+              list.find((c) => c.isMember);
+            if (target) {
+              selectCarriage(target.id).catch(() => {});
+            }
+          })
+          .catch(() => {});
       } catch {
+        writeBootCache(null, null);
         setUser(null);
-      } finally {
+        setState(null);
         setBooting(false);
       }
     })();
@@ -579,6 +613,7 @@ export default function App() {
   const handleLogout = async () => {
     await api.logout().catch(() => {});
     wsRef.current?.close();
+    writeBootCache(null, null);
     setUser(null);
     setState(null);
     setActiveCarriage(null);
@@ -694,12 +729,13 @@ export default function App() {
               className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-2xl bg-white/90 hover:bg-white border border-[#E6DCCB] shadow-xs cursor-pointer"
               title="账号安全与多端设置"
             >
-              <span
-                className="w-7 h-7 rounded-xl flex items-center justify-center text-sm shadow-xs"
-                style={{ backgroundColor: user.avatarColor }}
-              >
-                {user.avatarEmoji}
-              </span>
+              <UserAvatar
+                avatarUrl={user.avatarUrl}
+                avatarEmoji={user.avatarEmoji}
+                avatarColor={user.avatarColor}
+                name={user.displayName}
+                size="md"
+              />
               <span className="hidden sm:inline text-xs font-bold text-[#1F2A2E] max-w-[80px] truncate">
                 {user.displayName}
               </span>
@@ -848,7 +884,10 @@ export default function App() {
         state={state}
         lanIps={lanIps}
         port={port}
-        onUserUpdated={setUser}
+        onUserUpdated={(nextUser) => {
+          setUser(nextUser);
+          writeBootCache(nextUser, state);
+        }}
         onStateUpdated={(next) => {
           setState(next);
           scheduleSave(next);

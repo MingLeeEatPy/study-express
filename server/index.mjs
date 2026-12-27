@@ -78,7 +78,7 @@ function broadcastToUser(userId, data, excludeWs = null) {
 function getCarriageRoster(carriageId) {
   const members = db.prepare(`
     SELECT m.user_id, m.seat_no, m.joined_at, m.today_done, m.daily_goal, m.streak, m.progress_date,
-           u.username, u.display_name, u.avatar_emoji, u.avatar_color, u.share_intent
+           u.username, u.display_name, u.avatar_emoji, u.avatar_color, u.avatar_url, u.share_intent
     FROM carriage_members m
     JOIN users u ON u.id = m.user_id
     WHERE m.carriage_id = ?
@@ -97,6 +97,7 @@ function getCarriageRoster(carriageId) {
       displayName: m.display_name,
       avatarEmoji: m.avatar_emoji,
       avatarColor: m.avatar_color,
+      avatarUrl: m.avatar_url || '',
       seatNo: m.seat_no,
       online: Boolean(live),
       status: live?.status || 'offline',
@@ -162,6 +163,7 @@ app.post('/api/auth/register', (req, res) => {
   const displayName = String(req.body?.displayName || username).trim();
   const avatarEmoji = String(req.body?.avatarEmoji || '🍅').slice(0, 4);
   const avatarColor = String(req.body?.avatarColor || '#E85D4A').slice(0, 16);
+  const avatarUrl = String(req.body?.avatarUrl || '').slice(0, 120000);
 
   if (!/^[a-zA-Z0-9_\-]{3,24}$/.test(username)) {
     return res.status(400).json({ error: '用户名需为 3–24 位字母、数字、下划线或连字符' });
@@ -183,9 +185,9 @@ app.post('/api/auth/register', (req, res) => {
   const passwordHash = hashPassword(password);
 
   db.prepare(`
-    INSERT INTO users (id, username, display_name, avatar_emoji, avatar_color, password_hash, role, share_intent, created_at, updated_at, last_login_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'user', 1, ?, ?, ?)
-  `).run(userId, username, displayName, avatarEmoji, avatarColor, passwordHash, now, now, now);
+    INSERT INTO users (id, username, display_name, avatar_emoji, avatar_color, avatar_url, password_hash, role, share_intent, created_at, updated_at, last_login_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'user', 1, ?, ?, ?)
+  `).run(userId, username, displayName, avatarEmoji, avatarColor, avatarUrl, passwordHash, now, now, now);
 
   getOrCreateUserState(userId);
   const session = createSession(userId, req);
@@ -198,6 +200,7 @@ app.post('/api/auth/register', (req, res) => {
       displayName,
       avatarEmoji,
       avatarColor,
+      avatarUrl,
       role: 'user',
       shareIntent: true,
       createdAt: now
@@ -230,6 +233,7 @@ app.post('/api/auth/login', (req, res) => {
       displayName: user.display_name,
       avatarEmoji: user.avatar_emoji,
       avatarColor: user.avatar_color,
+      avatarUrl: user.avatar_url || '',
       role: user.role,
       shareIntent: Boolean(user.share_intent),
       createdAt: user.created_at
@@ -258,6 +262,7 @@ app.patch('/api/account/profile', requireAuth, (req, res) => {
   const displayName = String(req.body?.displayName ?? req.auth.user.displayName).trim();
   const avatarEmoji = String(req.body?.avatarEmoji ?? req.auth.user.avatarEmoji).slice(0, 4);
   const avatarColor = String(req.body?.avatarColor ?? req.auth.user.avatarColor).slice(0, 16);
+  const avatarUrl = req.body?.avatarUrl === undefined ? (req.auth.user.avatarUrl || '') : String(req.body.avatarUrl).slice(0, 120000);
   const shareIntent = req.body?.shareIntent === undefined ? req.auth.user.shareIntent : Boolean(req.body.shareIntent);
 
   if (!displayName || displayName.length > 24) {
@@ -266,9 +271,9 @@ app.patch('/api/account/profile', requireAuth, (req, res) => {
 
   const now = Date.now();
   db.prepare(`
-    UPDATE users SET display_name = ?, avatar_emoji = ?, avatar_color = ?, share_intent = ?, updated_at = ?
+    UPDATE users SET display_name = ?, avatar_emoji = ?, avatar_color = ?, avatar_url = ?, share_intent = ?, updated_at = ?
     WHERE id = ?
-  `).run(displayName, avatarEmoji, avatarColor, shareIntent ? 1 : 0, now, req.auth.user.id);
+  `).run(displayName, avatarEmoji, avatarColor, avatarUrl, shareIntent ? 1 : 0, now, req.auth.user.id);
 
   // Update any carriages this user is in
   const rooms = db.prepare('SELECT carriage_id FROM carriage_members WHERE user_id = ?').all(req.auth.user.id);
@@ -280,6 +285,7 @@ app.patch('/api/account/profile', requireAuth, (req, res) => {
       displayName,
       avatarEmoji,
       avatarColor,
+      avatarUrl,
       shareIntent
     }
   });

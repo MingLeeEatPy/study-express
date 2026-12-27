@@ -4,6 +4,7 @@ export interface User {
   displayName: string;
   avatarEmoji: string;
   avatarColor: string;
+  avatarUrl?: string;
   role: string;
   shareIntent: boolean;
   createdAt: number;
@@ -189,6 +190,7 @@ export interface Passenger {
   displayName: string;
   avatarEmoji: string;
   avatarColor: string;
+  avatarUrl?: string;
   seatNo: number;
   online: boolean;
   status: 'focus' | 'short' | 'long' | 'wait' | 'self' | 'offline';
@@ -208,6 +210,7 @@ export interface CarriageMessage {
   displayName: string;
   avatarEmoji: string;
   avatarColor: string;
+  avatarUrl?: string;
   type: 'chat' | 'cheer' | 'system' | 'pomo_event' | 'nudge';
   content: string;
   createdAt: number;

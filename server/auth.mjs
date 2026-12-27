@@ -112,7 +112,7 @@ export function authenticateToken(rawToken) {
   const now = Date.now();
   const row = db.prepare(`
     SELECT s.id AS session_id, s.expires_at, s.device_name,
-           u.id, u.username, u.display_name, u.avatar_emoji, u.avatar_color, u.role, u.share_intent, u.created_at
+           u.id, u.username, u.display_name, u.avatar_emoji, u.avatar_color, u.avatar_url, u.role, u.share_intent, u.created_at
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
@@ -135,6 +135,7 @@ export function authenticateToken(rawToken) {
       displayName: row.display_name,
       avatarEmoji: row.avatar_emoji,
       avatarColor: row.avatar_color,
+      avatarUrl: row.avatar_url || '',
       role: row.role,
       shareIntent: Boolean(row.share_intent),
       createdAt: row.created_at

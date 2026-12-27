@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Camera,
   Check,
   Download,
   KeyRound,
@@ -15,6 +16,7 @@ import {
 import { api } from '../lib/api';
 import { mergeBackup } from '../lib/pomo';
 import { clearCustomSound, getCustomSounds, setCustomSound, SOUND_PACKS, TrainSound, type CueName } from '../lib/sound';
+import { compressAvatarFile, UserAvatar } from './UserAvatar';
 import type { AppState, SessionInfo, SoundPack, User } from '../types';
 
 const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
@@ -49,6 +51,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
   const [displayName, setDisplayName] = useState(user.displayName);
   const [avatarEmoji, setAvatarEmoji] = useState(user.avatarEmoji);
   const [avatarColor, setAvatarColor] = useState(user.avatarColor);
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
   const [shareIntent, setShareIntent] = useState(user.shareIntent);
 
   const [curPwd, setCurPwd] = useState('');
@@ -63,6 +66,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
     setDisplayName(user.displayName);
     setAvatarEmoji(user.avatarEmoji);
     setAvatarColor(user.avatarColor);
+    setAvatarUrl(user.avatarUrl || '');
     setShareIntent(user.shareIntent);
     setMsg('');
     setErr('');
@@ -76,7 +80,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
     setErr('');
     setMsg('');
     try {
-      const res = await api.updateProfile({ displayName, avatarEmoji, avatarColor, shareIntent });
+      const res = await api.updateProfile({ displayName, avatarEmoji, avatarColor, avatarUrl, shareIntent });
       onUserUpdated(res.user);
       setMsg('个人资料已更新并同步到车厢');
     } catch (e) {
@@ -190,43 +194,86 @@ export const AccountSecurityModal: React.FC<Props> = ({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E5DCCB] text-sm outline-none focus:border-amber-500"
                 />
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#5C6B70]">乘客头像</span>
-                  <span
-                    className="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shadow-sm"
-                    style={{ backgroundColor: avatarColor }}
-                  >
-                    {avatarEmoji}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => setAvatarEmoji(em)}
-                      className={`w-8 h-8 rounded-xl text-base cursor-pointer ${
-                        avatarEmoji === em ? 'bg-white ring-2 ring-amber-400' : 'hover:bg-white/70'
-                      }`}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setAvatarColor(c)}
-                      className={`w-6 h-6 rounded-full cursor-pointer ${
-                        avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E]' : ''
-                      }`}
-                      style={{ backgroundColor: c }}
+              <div className="p-4 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <UserAvatar
+                      avatarUrl={avatarUrl}
+                      avatarEmoji={avatarEmoji}
+                      avatarColor={avatarColor}
+                      name={displayName}
+                      size="xl"
                     />
-                  ))}
+                    <div>
+                      <div className="font-bold text-[#1F2A2E]">自定义头像（支持微信头像 / 本地照片）</div>
+                      <div className="text-[11px] text-[#7A878C] mt-0.5">自动居中裁剪为高清正方形头像，全车厢实时可见</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5 shrink-0">
+                    <label className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-[#25363D] hover:bg-[#1A272C] text-white font-bold cursor-pointer">
+                      <Camera className="w-3.5 h-3.5" />
+                      上传头像
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          try {
+                            const dataUrl = await compressAvatarFile(f);
+                            setAvatarUrl(dataUrl);
+                            setMsg('照片已裁剪好，点下方「保存资料」即可同步到车厢！');
+                          } catch (err) {
+                            setErr(err instanceof Error ? err.message : '图片处理失败');
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {avatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAvatarUrl('')}
+                        className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                      >
+                        移除照片
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {!avatarUrl && (
+                  <>
+                    <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#EAE0CF]">
+                      {EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setAvatarEmoji(em)}
+                          className={`w-8 h-8 rounded-xl text-base cursor-pointer ${
+                            avatarEmoji === em ? 'bg-white ring-2 ring-amber-400' : 'hover:bg-white/70'
+                          }`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      {COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setAvatarColor(c)}
+                          className={`w-6 h-6 rounded-full cursor-pointer ${
+                            avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E]' : ''
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#EAE1D2] cursor-pointer">

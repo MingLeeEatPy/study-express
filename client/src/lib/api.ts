@@ -23,7 +23,7 @@ const localApi = {
       body: JSON.stringify({ username, password })
     }),
 
-  register: (payload: { username: string; password: string; displayName: string; avatarEmoji: string; avatarColor: string }) =>
+  register: (payload: { username: string; password: string; displayName: string; avatarEmoji: string; avatarColor: string; avatarUrl?: string }) =>
     request<{ user: User; deviceName: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload)
@@ -31,7 +31,7 @@ const localApi = {
 
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
-  updateProfile: (payload: Partial<Pick<User, 'displayName' | 'avatarEmoji' | 'avatarColor' | 'shareIntent'>>) =>
+  updateProfile: (payload: Partial<Pick<User, 'displayName' | 'avatarEmoji' | 'avatarColor' | 'avatarUrl' | 'shareIntent'>>) =>
     request<{ user: User }>('/api/account/profile', {
       method: 'PATCH',
       body: JSON.stringify(payload)
