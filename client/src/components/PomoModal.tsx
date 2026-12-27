@@ -18,6 +18,8 @@ interface Props {
     mood: number;
     actionIndex: number;
     broadcastToCarriage: boolean;
+    broadcastIntent: boolean;
+    didCopy: boolean;
   }) => void;
 }
 
@@ -36,7 +38,9 @@ export const PomoModal: React.FC<Props> = ({
   const [energy, setEnergy] = useState(6);
   const [mood, setMood] = useState(6);
   const [actionIndex, setActionIndex] = useState(-1);
-  const [broadcastToCarriage, setBroadcastToCarriage] = useState(true);
+  const [broadcastToCarriage, setBroadcastToCarriage] = useState(() => localStorage.getItem('tt_pomo_broadcast') !== '0');
+  const [broadcastIntent, setBroadcastIntent] = useState(() => localStorage.getItem('tt_pomo_broadcast_intent') !== '0');
+  const [autoCopy, setAutoCopy] = useState(() => localStorage.getItem('tt_pomo_autocopy') !== '0');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -60,8 +64,12 @@ export const PomoModal: React.FC<Props> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    navigator.clipboard?.writeText(copyPreview).catch(() => {});
-    setCopied(true);
+    let didCopy = false;
+    if (autoCopy) {
+      navigator.clipboard?.writeText(copyPreview).catch(() => {});
+      setCopied(true);
+      didCopy = true;
+    }
     onSubmit({
       type,
       time,
@@ -69,7 +77,9 @@ export const PomoModal: React.FC<Props> = ({
       energy,
       mood,
       actionIndex,
-      broadcastToCarriage
+      broadcastToCarriage,
+      broadcastIntent,
+      didCopy
     });
     onClose();
   };
@@ -222,20 +232,60 @@ export const PomoModal: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[#6B777D]">
-            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={broadcastToCarriage}
-                onChange={(e) => setBroadcastToCarriage(e.target.checked)}
-                className="rounded accent-amber-500 w-4 h-4"
-              />
-              <span>同步到所在列车车厢动态</span>
-            </label>
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#8A969B]">
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              提交自动复制
-            </span>
+          <div className="p-3 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-2 text-xs text-[#5C6B70]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium">
+                <input
+                  type="checkbox"
+                  checked={broadcastToCarriage}
+                  onChange={(e) => {
+                    const v = e.target.checked;
+                    setBroadcastToCarriage(v);
+                    localStorage.setItem('tt_pomo_broadcast', v ? '1' : '0');
+                  }}
+                  className="rounded accent-amber-500 w-4 h-4"
+                />
+                <span>发车时在车厢聊天区播报</span>
+              </label>
+
+              {broadcastToCarriage && (
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={broadcastIntent}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setBroadcastIntent(v);
+                      localStorage.setItem('tt_pomo_broadcast_intent', v ? '1' : '0');
+                    }}
+                    className="rounded accent-emerald-600 w-3.5 h-3.5"
+                  />
+                  <span>同时打出我的意图</span>
+                </label>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#EAE0CF]">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px]">
+                <input
+                  type="checkbox"
+                  checked={autoCopy}
+                  onChange={(e) => {
+                    const v = e.target.checked;
+                    setAutoCopy(v);
+                    localStorage.setItem('tt_pomo_autocopy', v ? '1' : '0');
+                  }}
+                  className="rounded accent-amber-500 w-3.5 h-3.5"
+                />
+                <span className="inline-flex items-center gap-1">
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  提交自动复制：
+                </span>
+              </label>
+              <span className="text-[11px] font-mono text-[#7A878C] truncate max-w-[230px]" title={copyPreview}>
+                “{copyPreview}”
+              </span>
+            </div>
           </div>
 
           <div className="flex gap-2.5 pt-1">

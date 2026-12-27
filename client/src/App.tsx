@@ -474,6 +474,8 @@ export default function App() {
     mood: number;
     actionIndex: number;
     broadcastToCarriage: boolean;
+    broadcastIntent: boolean;
+    didCopy: boolean;
   }) => {
     if (!state) return;
     const nowTs = Date.now();
@@ -582,16 +584,24 @@ export default function App() {
     });
 
     if (payload.broadcastToCarriage && activeCarriage) {
+      const showIntentText = payload.broadcastIntent && Boolean(finalIntent);
       const text =
         payload.type === 'go'
-          ? `上车开启第 #${seqUsed} 颗番茄${user?.shareIntent && finalIntent ? `：${finalIntent}` : ''}`
+          ? `上车开启第 #${seqUsed} 颗番茄${showIntentText ? `：${finalIntent}` : ''}`
           : payload.type === 'back'
-            ? `完成了第 #${seqUsed} 颗番茄 🍅${user?.shareIntent && finalIntent ? `（${finalIntent}）` : ''}`
+            ? `完成了第 #${seqUsed} 颗番茄 🍅${showIntentText ? `（${finalIntent}）` : ''}`
             : `记录了一次中断，调整后继续出发`;
       api.sendCarriageMessage(activeCarriage.id, 'pomo_event', text).catch(() => {});
     }
 
-    notify(payload.type === 'back' ? `🍅 第 #${seqUsed} 颗番茄已到站记账！` : `已记录 #${seqUsed} (${payload.type})`);
+    const copyNote = payload.didCopy ? ' · 已复制' : '';
+    notify(
+      payload.type === 'back'
+        ? `🍅 第 #${seqUsed} 颗番茄已到站记账${copyNote}`
+        : payload.type === 'go'
+          ? `▶ 第 #${seqUsed} 颗番茄已开始${copyNote}`
+          : `⚡ 已记录打断${copyNote}`
+    );
   };
 
   const handleOpenPiP = async () => {
