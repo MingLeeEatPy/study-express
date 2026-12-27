@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { mergeBackup } from '../lib/pomo';
-import { SOUND_PACKS, TrainSound } from '../lib/sound';
+import { clearCustomSound, getCustomSounds, setCustomSound, SOUND_PACKS, TrainSound, type CueName } from '../lib/sound';
 import type { AppState, SessionInfo, SoundPack, User } from '../types';
 
 const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
@@ -54,6 +54,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [customSounds, setCustomSoundsState] = useState(() => getCustomSounds());
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -448,9 +449,9 @@ export const AccountSecurityModal: React.FC<Props> = ({
                 </div>
 
                 {/* Sound Pack selector */}
-                <div className="grid sm:grid-cols-3 gap-2">
+                <div className="grid sm:grid-cols-2 gap-2">
                   {SOUND_PACKS.map((pk) => {
-                    const active = (state.settings.soundPack || 'train') === pk.id;
+                    const active = (state.settings.soundPack || 'auto') === pk.id;
                     return (
                       <button
                         key={pk.id}
@@ -460,7 +461,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
                             ...state,
                             settings: { ...state.settings, soundPack: pk.id as SoundPack }
                           });
-                          TrainSound.depart(state.settings.volume, pk.id);
+                          TrainSound.depart(state.settings.volume, pk.id, state.settings.theme || 'sunlit');
                         }}
                         className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                           active
@@ -516,21 +517,83 @@ export const AccountSecurityModal: React.FC<Props> = ({
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button type="button" onClick={() => TrainSound.depart(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
-                    🚂 发车铃
+                  <button type="button" onClick={() => TrainSound.depart(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🚂 试听发车
                   </button>
-                  <button type="button" onClick={() => TrainSound.checkpoint(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
-                    🔔 检查点轻叮
+                  <button type="button" onClick={() => TrainSound.checkpoint(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    ✨ 试听检查点
                   </button>
-                  <button type="button" onClick={() => TrainSound.arrive(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
-                    🛎️ 到站短休
+                  <button type="button" onClick={() => TrainSound.arrive(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🦉 试听到站短休
                   </button>
-                  <button type="button" onClick={() => TrainSound.longBreak(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
-                    🎐 长休风铃
+                  <button type="button" onClick={() => TrainSound.longBreak(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🎐 试听长休
                   </button>
-                  <button type="button" onClick={() => TrainSound.finishDay(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
-                    🎉 收车庆祝
+                  <button type="button" onClick={() => TrainSound.finishDay(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🎉 试听收车庆祝
                   </button>
+                </div>
+
+                {/* Custom MP3/WAV Upload (for real movie clips like Hagrid / Hedwig / custom BGM) */}
+                <div className="pt-3 border-t border-[#EAE0CF] space-y-2">
+                  <div className="font-bold text-[#1F2A2E]">🎵 自定义真实音频（上传你喜欢的 MP3 / WAV，如海格台词、海德薇音效）</div>
+                  <div className="grid sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'depart', label: '发车音频' },
+                        { id: 'arrive', label: '到站音频' },
+                        { id: 'checkpoint', label: '检查点音频' }
+                      ] as Array<{ id: CueName; label: string }>
+                    ).map((item) => {
+                      const existing = customSounds[item.id];
+                      return (
+                        <div key={item.id} className="p-2.5 rounded-xl bg-white border border-[#EAE1D2] space-y-1.5">
+                          <div className="font-semibold text-[#1F2A2E] flex items-center justify-between">
+                            <span>{item.label}</span>
+                            {existing && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  clearCustomSound(item.id);
+                                  setCustomSoundsState(getCustomSounds());
+                                }}
+                                className="text-[10px] text-rose-600 hover:underline cursor-pointer"
+                              >
+                                恢复默认
+                              </button>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-[#7A878C] truncate">
+                            {existing ? `已用：${existing.name}` : '当前：内置主题音景'}
+                          </div>
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold cursor-pointer">
+                            <Upload className="w-3 h-3" /> 上传 MP3/WAV
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                if (f.size > 600 * 1024) {
+                                  setErr('单个提示音文件请控制在 600KB 以内（建议 2–8 秒短音效）');
+                                  return;
+                                }
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  setCustomSound(item.id, f.name, String(reader.result));
+                                  setCustomSoundsState(getCustomSounds());
+                                  setMsg(`已设置自定义${item.label}：${f.name}`);
+                                };
+                                reader.readAsDataURL(f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

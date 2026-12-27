@@ -34,7 +34,7 @@ export function defaultClientState(): AppState {
       workMin: 25,
       restMin: 5,
       soundOn: true,
-      soundPack: 'train',
+      soundPack: 'auto',
       soundCheckpoints: true,
       volume: 0.55,
       dailyGoal: 12,

@@ -20,7 +20,7 @@ export interface SessionInfo {
 }
 
 export type ThemeId = 'sunlit' | 'hogwarts' | 'christmas' | 'kunkun' | 'guofeng';
-export type SoundPack = 'train' | 'piano' | 'zen';
+export type SoundPack = 'auto' | 'sunlit' | 'hogwarts' | 'christmas' | 'kunkun' | 'guofeng';
 
 export interface Settings {
   toolName: string;

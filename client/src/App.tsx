@@ -303,20 +303,21 @@ export default function App() {
           lastStageKeyRef.current = ph.key;
           if (state.settings.soundOn) {
             const vol = state.settings.volume ?? 0.55;
-            const pack = state.settings.soundPack || 'train';
+            const pack = state.settings.soundPack || 'auto';
+            const th = state.settings.theme || 'sunlit';
             if (ph.kind === 'work') {
-              TrainSound.depart(vol, pack);
+              TrainSound.depart(vol, pack, th);
               notify(`🚂 ${ph.label}发车啦！`);
             } else if (ph.kind === 'short') {
               setPickedNourish(null);
-              TrainSound.arrive(vol, pack);
+              TrainSound.arrive(vol, pack, th);
               notify('🛎️ 到站短休 5 分钟，点右上角骰子抽个滋养活动');
             } else if (ph.kind === 'long') {
               setPickedNourish(null);
-              TrainSound.longBreak(vol, pack);
+              TrainSound.longBreak(vol, pack, th);
               notify('🎐 进入长休时段，彻底离开屏幕回血吧');
             } else if (ph.kind === 'wait' && !ph.nextLabel) {
-              TrainSound.finishDay(vol, pack);
+              TrainSound.finishDay(vol, pack, th);
               notify('🎉 今日列车全线收车，辛苦啦！');
             }
           }
@@ -329,7 +330,7 @@ export default function App() {
             const ckId = `${dayStr}|${ph.key}|${ck.t}`;
             if (ph.elapsed >= ck.t && ph.elapsed < ck.t + 3 && !firedCheckpointsRef.current.has(ckId)) {
               firedCheckpointsRef.current.add(ckId);
-              TrainSound.checkpoint(state.settings.volume ?? 0.55, state.settings.soundPack || 'train');
+              TrainSound.checkpoint(state.settings.volume ?? 0.55, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit');
             }
           }
         }
@@ -337,7 +338,7 @@ export default function App() {
     }, 500);
 
     return () => clearInterval(timer);
-  }, [state?.settings?.follow, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.volume, notify]);
+  }, [state?.settings?.follow, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.theme, state?.settings?.volume, notify]);
 
   // Self-drive countdown ticker
   useEffect(() => {
@@ -690,12 +691,15 @@ export default function App() {
                     settings: { ...prev.settings, soundOn: !prev.settings.soundOn }
                   }))
                 }
-                onChangeTheme={(theme) =>
+                onChangeTheme={(theme) => {
                   updateState((prev) => ({
                     ...prev,
                     settings: { ...prev.settings, theme }
-                  }))
-                }
+                  }));
+                  if (state.settings.soundOn) {
+                    TrainSound.depart(state.settings.volume ?? 0.6, state.settings.soundPack || 'auto', theme);
+                  }
+                }}
                 onSelfStart={() => setSelfMode((p) => ({ ...p, running: true }))}
                 onSelfPause={() => setSelfMode((p) => ({ ...p, running: false }))}
                 onSelfReset={() => {
