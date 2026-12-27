@@ -22,6 +22,8 @@ interface Props {
   settings: Settings;
   todayData: DayData;
   currentIntent: string;
+  activeGoSeq?: number | null;
+  activeGoTime?: string;
   restActivity: string;
   selfMode: {
     running: boolean;
@@ -47,6 +49,8 @@ export const TrainStage: React.FC<Props> = ({
   settings,
   todayData,
   currentIntent,
+  activeGoSeq,
+  activeGoTime,
   restActivity,
   selfMode,
   activeCarriage,
@@ -94,6 +98,8 @@ export const TrainStage: React.FC<Props> = ({
   const recentKernels = kernels.slice(-5).reverse();
   const onlinePassengers = roster.filter((p) => p.online);
   const activeTheme = getThemeMeta(settings.theme);
+  const hasActiveGo = Boolean(activeGoSeq);
+  const northStarShort = (todayData.plan.northStar || '').trim();
 
   return (
     <div className="space-y-4">
@@ -244,10 +250,12 @@ export const TrainStage: React.FC<Props> = ({
                   ? `🎲 本次休息抽签：${restActivity}`
                   : '到站啦，离开屏幕歇一会儿，点上方骰子抽个滋养活动'
                 : currentIntent
-                  ? `🎯 当前意图：${currentIntent}`
-                  : isFollow
-                    ? '节拍由时刻表自动运行 · 真正开始做时点「上车 / go」写下意图'
-                    : '自驾模式 · 点击下方开始按钮自由发车'}
+                  ? `🎯 当前专注：#${activeGoSeq} ${currentIntent}`
+                  : northStarShort
+                    ? `🧭 今日北极星：${northStarShort.slice(0, 42)}${northStarShort.length > 42 ? '…' : ''}`
+                    : isFollow
+                      ? '节拍自动推进 · 坐下来做事时点下方「开始一颗番茄」'
+                      : '自驾模式 · 点击下方开始按钮自由发车'}
             </p>
           </div>
 
@@ -325,41 +333,59 @@ export const TrainStage: React.FC<Props> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => onOpenPomo('go')}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2BB67D] hover:bg-[#249E6C] text-white font-semibold text-sm shadow-sm transition cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            上车 / go
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenPomo('back')}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25363D] hover:bg-[#1A272C] text-white font-semibold text-sm shadow-sm transition cursor-pointer"
-          >
-            <Flag className="w-4 h-4" />
-            到站 / back
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenPomo('stop')}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 font-semibold text-sm transition cursor-pointer"
-          >
-            <Zap className="w-4 h-4 text-amber-600" />
-            打断
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenPomo('go')}
-            className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#E85D4A] hover:bg-[#D44E3C] text-white font-semibold text-sm shadow-sm transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            记一笔番茄
-          </button>
+          {/* Smart State-Driven Primary Action Button (no more confusing go/back/record buttons!) */}
+          {hasActiveGo ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenPomo('back')}
+                className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#25363D] to-[#E85D4A] hover:brightness-105 text-white font-bold text-sm shadow-md transition cursor-pointer"
+              >
+                <Flag className="w-4 h-4 shrink-0" />
+                <span className="truncate">
+                  结束当前 #{activeGoSeq} 番茄{activeGoTime ? `（${activeGoTime} 开始）` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPomo('stop')}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 font-semibold text-sm transition cursor-pointer"
+                title="中途被打断，记录原因"
+              >
+                <Zap className="w-4 h-4 text-amber-600" />
+                被打断
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenPomo('go')}
+                className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#2BB67D] hover:bg-[#249E6C] text-white font-bold text-sm shadow-md transition cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                开始一颗番茄
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPomo('back')}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-[#F3ECE0] hover:bg-[#E7DCC9] text-[#1F2A2E] font-semibold text-sm transition cursor-pointer"
+                title="刚才忘记点开始？点这里直接补记一颗已完成的番茄"
+              >
+                <Plus className="w-4 h-4 text-[#E85D4A]" />
+                直接补记一颗
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenPomo('stop')}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 font-semibold text-sm transition cursor-pointer"
+                title="记录一次打断"
+              >
+                <Zap className="w-4 h-4 text-amber-600" />
+                打断
+              </button>
+            </>
+          )}
         </div>
 
         {/* Mode Switcher */}

@@ -99,9 +99,9 @@ export const PomoModal: React.FC<Props> = ({
           {/* Type selector */}
           <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[#F3ECE0]">
             {[
-              { id: 'go', label: '▶ 上车 go', active: 'bg-[#2BB67D] text-white' },
-              { id: 'back', label: '◀ 到站 back', active: 'bg-[#25363D] text-white' },
-              { id: 'stop', label: '⚡ 打断', active: 'bg-amber-500 text-white' }
+              { id: 'go', label: '▶ 开始番茄', active: 'bg-[#2BB67D] text-white' },
+              { id: 'back', label: '✓ 结束完成', active: 'bg-[#25363D] text-white' },
+              { id: 'stop', label: '⚡ 被打断', active: 'bg-amber-500 text-white' }
             ].map((item) => (
               <button
                 key={item.id}
@@ -250,7 +250,7 @@ export const PomoModal: React.FC<Props> = ({
               type="submit"
               className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#E85D4A] to-[#F59E0B] hover:brightness-105 text-white font-bold text-sm shadow-md cursor-pointer"
             >
-              提交并记录
+              {type === 'go' ? '确认开始' : type === 'back' ? '确认完成并记账' : '记录打断'}
             </button>
           </div>
         </form>

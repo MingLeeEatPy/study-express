@@ -518,8 +518,20 @@ export default function App() {
           seqUsed = seq;
           if (!finalIntent && goRec.intent) finalIntent = goRec.intent;
           if (actIdx < 0 && goRec.actionIndex !== undefined && goRec.actionIndex >= 0) actIdx = goRec.actionIndex;
-          const diffMin = Math.round((nowTs - (goRec.ts || nowTs)) / 60000);
-          if (diffMin >= 1 && diffMin <= 240) len = diffMin;
+          // Prefer exact edited HH:MM difference when both times are present
+          const parseMin = (t?: string) => {
+            if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return null;
+            const [hh, mm] = t.split(':').map(Number);
+            return hh * 60 + mm;
+          };
+          const gm = parseMin(goRec.time);
+          const bm = parseMin(payload.time);
+          if (gm !== null && bm !== null && bm > gm && bm - gm <= 480) {
+            len = bm - gm;
+          } else {
+            const diffMin = Math.round((nowTs - (goRec.ts || nowTs)) / 60000);
+            if (diffMin >= 1 && diffMin <= 480) len = diffMin;
+          }
           pomos[pairIdx] = { ...goRec, matched: true, backIntent: finalIntent };
         } else {
           seqUsed = seq;
@@ -756,6 +768,8 @@ export default function App() {
                 settings={state.settings}
                 todayData={todayData}
                 currentIntent={currentIntent}
+                activeGoSeq={lastUnmatchedGo?.seq || null}
+                activeGoTime={lastUnmatchedGo?.time || ''}
                 restActivity={pickedNourish?.name || ''}
                 selfMode={selfMode}
                 activeCarriage={activeCarriage}

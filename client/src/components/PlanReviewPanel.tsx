@@ -159,9 +159,93 @@ export const PlanReviewPanel: React.FC<Props> = ({
     onNotify('✅ 已保存到番茄日记');
   };
 
+  const deleteKernel = (seq: number) => {
+    updateDay(today, (d) => {
+      const filtered = d.pomodoros.filter((p) => Number(p.seq) !== Number(seq));
+      return {
+        ...d,
+        pomodoros: filtered,
+        workDone: pomoKernels(filtered).length
+      };
+    });
+    onNotify(`已删除第 #${seq} 颗番茄记录`);
+  };
+
+  const hasPlanSummary =
+    Boolean(todayData.plan.northStar.trim()) ||
+    todayData.plan.goals.some((g) => g.title.trim()) ||
+    todayData.plan.actions.some((a) => a.text.trim());
+
   return (
     <div className="space-y-4">
-      {/* Today's Tomato Kernels Card (Always on top of right rail!) */}
+      {/* PINNED TOP: Today's North Star & Goals (always unmistakable at the very top!) */}
+      <div className="rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-amber-50/95 via-[#FFFDF8] to-orange-50/80 border-2 border-amber-300/70 shadow-md space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-base">🧭</span>
+            <h3 className="text-sm font-extrabold text-amber-950">今日北极星与核心目标</h3>
+          </div>
+          <a
+            href="#plan-editor-section"
+            onClick={(e) => {
+              e.preventDefault();
+              setTab('today');
+              document.getElementById('plan-editor-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-200/70 hover:bg-amber-300/70 text-amber-950 transition"
+          >
+            {hasPlanSummary ? '✎ 修改计划' : '+ 去写计划'}
+          </a>
+        </div>
+
+        {hasPlanSummary ? (
+          <div className="space-y-2">
+            {todayData.plan.northStar.trim() && (
+              <div className="text-xs sm:text-sm font-bold text-[#1F2A2E] leading-relaxed bg-white/85 px-3 py-2 rounded-2xl border border-amber-200/70">
+                {todayData.plan.northStar}
+              </div>
+            )}
+            {todayData.plan.goals.some((g) => g.title.trim()) && (
+              <div className="flex flex-wrap gap-1.5">
+                {todayData.plan.goals
+                  .filter((g) => g.title.trim())
+                  .map((g, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/90 border border-amber-200/80 text-[11px] text-[#25363D]"
+                    >
+                      <b className="text-amber-900">{g.title}</b>
+                      {g.conservative && <span className="text-[#6B777D]">· {g.conservative}</span>}
+                    </span>
+                  ))}
+              </div>
+            )}
+            {todayData.plan.actions.some((a) => a.text.trim()) && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {todayData.plan.actions
+                  .filter((a) => a.text.trim())
+                  .map((a, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-emerald-900"
+                    >
+                      {a.text}
+                      <span className="tabular-nums opacity-80">
+                        {a.actual || 0}/{a.est || '?'}
+                      </span>
+                    </span>
+                  ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-amber-900/75 leading-relaxed">
+            还没定下今天的方向？花 1 分钟在下方「一、北极星」写下今天最想照顾的事，这里会一直置顶提醒你，避免学偏！
+          </p>
+        )}
+      </div>
+
+      {/* Today's Tomato Kernels Card */}
       <div className="glass-card rounded-3xl p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold text-[#1F2A2E]">🍅 今日番茄记录</h3>
@@ -172,7 +256,7 @@ export const PlanReviewPanel: React.FC<Props> = ({
 
         {kernels.length === 0 ? (
           <p className="text-xs text-[#7A878C] py-3 text-center bg-[#FAF6EE] rounded-2xl border border-dashed border-[#E2D8C7]">
-            真正开始做事时点「上车 / go」，每一颗都会实时记在这里
+            真正开始做事时点左侧「开始一颗番茄」，每一颗都会实时记在这里
           </p>
         ) : (
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -184,7 +268,7 @@ export const PlanReviewPanel: React.FC<Props> = ({
               return (
                 <div
                   key={`${k.seq}-${k.ts}`}
-                  className="p-2.5 rounded-2xl bg-white/90 border border-[#ECE3D4] flex items-start justify-between gap-2 text-xs"
+                  className="group p-2.5 rounded-2xl bg-white/90 border border-[#ECE3D4] flex items-start justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -204,6 +288,14 @@ export const PlanReviewPanel: React.FC<Props> = ({
                       {kernelContent(k) || '（未填意图）'}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteKernel(k.seq)}
+                    className="p-1.5 rounded-lg text-[#B5C0C4] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                    title="误点了？删除这颗记录"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               );
             })}
@@ -212,7 +304,7 @@ export const PlanReviewPanel: React.FC<Props> = ({
       </div>
 
       {/* Plan & Review Main Card */}
-      <div className="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+      <div id="plan-editor-section" className="glass-card rounded-3xl p-4 sm:p-5 space-y-4 scroll-mt-20">
         {/* Tabs */}
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex p-1 rounded-2xl bg-[#F3ECE0]">
