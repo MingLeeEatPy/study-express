@@ -5,12 +5,14 @@ import {
   CheckCircle2,
   ChevronDown,
   Download,
+  Pencil,
   Plus,
   Sparkles,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { CAPACITY_SLOTS, monthKey, offsetDayKey, todayKey, weekKey } from '../lib/schedule';
-import { ensureDay, kernelContent, kernelMinutes, kernelTime, pomoKernels, reviewFilledCount } from '../lib/pomo';
+import { ensureDay, fmtTimeOf, kernelContent, kernelMinutes, kernelTime, pomoKernels, reviewFilledCount } from '../lib/pomo';
 import type { AppState, DayData, MonthData, WeekData } from '../types';
 
 interface Props {
@@ -30,6 +32,14 @@ export const PlanReviewPanel: React.FC<Props> = ({
 }) => {
   const [tab, setTab] = useState<'today' | 'week' | 'month'>('today');
   const [planForTomorrow, setPlanForTomorrow] = useState(false);
+  const [editingSeq, setEditingSeq] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState({
+    intent: '',
+    goTime: '',
+    backTime: '',
+    energy: '6',
+    mood: '6'
+  });
 
   const today = todayKey();
   const activeDayKey = backfillDate || (planForTomorrow ? offsetDayKey(today, 1) : today);
@@ -168,7 +178,62 @@ export const PlanReviewPanel: React.FC<Props> = ({
         workDone: pomoKernels(filtered).length
       };
     });
+    if (editingSeq === seq) setEditingSeq(null);
     onNotify(`已删除第 #${seq} 颗番茄记录`);
+  };
+
+  const startEditKernel = (k: ReturnType<typeof pomoKernels>[number]) => {
+    setEditingSeq(k.seq);
+    setEditDraft({
+      intent: kernelContent(k),
+      goTime: fmtTimeOf(k.go),
+      backTime: fmtTimeOf(k.back),
+      energy: String(k.back?.energy ?? k.go?.energy ?? 6),
+      mood: String(k.back?.mood ?? k.go?.mood ?? 6)
+    });
+  };
+
+  const saveEditKernel = (seq: number) => {
+    const parseMin = (t: string) => {
+      if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return null;
+      const [hh, mm] = t.split(':').map(Number);
+      return hh * 60 + mm;
+    };
+    const gm = parseMin(editDraft.goTime);
+    const bm = parseMin(editDraft.backTime);
+    const newLen = gm !== null && bm !== null && bm > gm && bm - gm <= 480 ? bm - gm : undefined;
+    const eVal = Math.max(1, Math.min(10, Number(editDraft.energy) || 6));
+    const mVal = Math.max(1, Math.min(10, Number(editDraft.mood) || 6));
+
+    updateDay(today, (d) => ({
+      ...d,
+      pomodoros: d.pomodoros.map((p) => {
+        if (Number(p.seq) !== Number(seq)) return p;
+        if (p.type === 'go') {
+          return {
+            ...p,
+            intent: editDraft.intent.trim(),
+            backIntent: editDraft.intent.trim(),
+            time: editDraft.goTime || p.time,
+            energy: eVal,
+            mood: mVal
+          };
+        }
+        if (p.type === 'back') {
+          return {
+            ...p,
+            intent: editDraft.intent.trim(),
+            time: editDraft.backTime || p.time,
+            len: newLen ?? p.len,
+            energy: eVal,
+            mood: mVal
+          };
+        }
+        return p;
+      })
+    }));
+    setEditingSeq(null);
+    onNotify(`✅ 已更新第 #${seq} 颗番茄记录`);
   };
 
   const hasPlanSummary =
@@ -265,37 +330,131 @@ export const PlanReviewPanel: React.FC<Props> = ({
               const mins = kernelMinutes(k);
               const e = k.back?.energy ?? k.go?.energy;
               const m = k.back?.mood ?? k.go?.mood;
+              const isEditing = editingSeq === k.seq;
               return (
                 <div
                   key={`${k.seq}-${k.ts}`}
-                  className="group p-2.5 rounded-2xl bg-white/90 border border-[#ECE3D4] flex items-start justify-between gap-2 text-xs"
+                  className={`p-2.5 rounded-2xl border text-xs transition ${
+                    isEditing ? 'bg-amber-50/90 border-amber-300' : 'bg-white/90 border-[#ECE3D4]'
+                  }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-extrabold text-[#E85D4A]">#{k.seq}</span>
-                      <span className="tabular-nums text-[11px] text-[#7A878C]">{kernelTime(k)}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                          done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {done ? `完成 · ${mins}m` : '进行中'}
-                      </span>
-                      {e !== undefined && <span className="text-[10px] text-[#6B777D]">🔋{e}</span>}
-                      {m !== undefined && <span className="text-[10px] text-[#6B777D]">😊{m}</span>}
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-[#E85D4A]">修改 #{k.seq}</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingSeq(null)}
+                          className="p-1 rounded-lg hover:bg-black/5 text-[#6B777D] cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={editDraft.intent}
+                        onChange={(ev) => setEditDraft((d) => ({ ...d, intent: ev.target.value }))}
+                        placeholder="修改这颗番茄的内容/意图"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E5DCCB] outline-none focus:border-amber-500"
+                      />
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <label className="text-[10px] text-[#6B777D]">
+                          开始
+                          <input
+                            type="time"
+                            value={editDraft.goTime}
+                            onChange={(ev) => setEditDraft((d) => ({ ...d, goTime: ev.target.value }))}
+                            className="mt-0.5 w-full px-1.5 py-1 rounded bg-white border border-[#E5DCCB] text-[11px]"
+                          />
+                        </label>
+                        <label className="text-[10px] text-[#6B777D]">
+                          结束
+                          <input
+                            type="time"
+                            value={editDraft.backTime}
+                            onChange={(ev) => setEditDraft((d) => ({ ...d, backTime: ev.target.value }))}
+                            className="mt-0.5 w-full px-1.5 py-1 rounded bg-white border border-[#E5DCCB] text-[11px]"
+                          />
+                        </label>
+                        <label className="text-[10px] text-[#6B777D]">
+                          电量
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={editDraft.energy}
+                            onChange={(ev) => setEditDraft((d) => ({ ...d, energy: ev.target.value }))}
+                            className="mt-0.5 w-full px-1.5 py-1 rounded bg-white border border-[#E5DCCB] text-[11px]"
+                          />
+                        </label>
+                        <label className="text-[10px] text-[#6B777D]">
+                          愉悦
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={editDraft.mood}
+                            onChange={(ev) => setEditDraft((d) => ({ ...d, mood: ev.target.value }))}
+                            className="mt-0.5 w-full px-1.5 py-1 rounded bg-white border border-[#E5DCCB] text-[11px]"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex justify-end gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingSeq(null)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-[#E5DCCB] text-[#5C6B70] font-semibold cursor-pointer"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveEditKernel(k.seq)}
+                          className="px-3 py-1 rounded-lg bg-[#2BB67D] text-white font-bold cursor-pointer"
+                        >
+                          保存修改
+                        </button>
+                      </div>
                     </div>
-                    <p className="mt-1 text-[#25363D] break-words">
-                      {kernelContent(k) || '（未填意图）'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteKernel(k.seq)}
-                    className="p-1.5 rounded-lg text-[#B5C0C4] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
-                    title="误点了？删除这颗记录"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  ) : (
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-[#E85D4A]">#{k.seq}</span>
+                          <span className="tabular-nums text-[11px] text-[#7A878C]">{kernelTime(k)}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
+                              done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {done ? `完成 · ${mins}m` : '进行中'}
+                          </span>
+                          {e !== undefined && <span className="text-[10px] text-[#6B777D]">🔋{e}</span>}
+                          {m !== undefined && <span className="text-[10px] text-[#6B777D]">😊{m}</span>}
+                        </div>
+                        <p className="mt-1 text-[#25363D] break-words">
+                          {kernelContent(k) || '（未填意图）'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditKernel(k)}
+                          className="p-1.5 rounded-lg text-[#B5C0C4] hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+                          title="修改这颗番茄的内容/时间/状态"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteKernel(k.seq)}
+                          className="p-1.5 rounded-lg text-[#B5C0C4] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                          title="误点了？删除这颗记录"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
