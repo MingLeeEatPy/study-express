@@ -94,13 +94,25 @@ export const supabaseApi = {
     if (error) throw new Error(error.message);
     if (!prof) {
       const { data: authData } = await supabase!.auth.getUser();
-      const uname = (authData.user?.email || 'user').split('@')[0];
+      const meta = (authData.user?.user_metadata || {}) as Record<string, string>;
+      const uname = meta.username || (authData.user?.email || 'user').split('@')[0];
       const { data: inserted, error: insErr } = await supabase!
         .from('profiles')
-        .insert({ id: uid, username: uname, display_name: uname })
+        .insert({
+          id: uid,
+          username: uname,
+          display_name: meta.displayName || uname,
+          avatar_emoji: meta.avatarEmoji || '🍅',
+          avatar_color: meta.avatarColor || '#E85D4A'
+        })
         .select('*')
         .single();
       if (insErr) throw new Error(insErr.message);
+      await supabase!.from('user_states').upsert({
+        user_id: uid,
+        payload: defaultClientState(),
+        version: 1
+      });
       return { user: mapProfile(inserted), sessionId: uid, deviceName: '云端多端会话', lanIps: [], port: 443 };
     }
     return { user: mapProfile(prof), sessionId: uid, deviceName: '云端多端会话', lanIps: [], port: 443 };
@@ -122,20 +134,36 @@ export const supabaseApi = {
     displayName: string;
     avatarEmoji: string;
     avatarColor: string;
-  }): Promise<{ user: User; deviceName: string }> {
+  }): Promise<{ user: User | null; deviceName: string; needsEmailConfirm?: boolean }> {
+    const email = toEmail(payload.username);
+    const uname = payload.username.includes('@') ? payload.username.split('@')[0] : payload.username.trim();
     const { data, error } = await supabase!.auth.signUp({
-      email: toEmail(payload.username),
-      password: payload.password
+      email,
+      password: payload.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+        data: {
+          username: uname,
+          displayName: (payload.displayName || uname).trim(),
+          avatarEmoji: payload.avatarEmoji || '🍅',
+          avatarColor: payload.avatarColor || '#E85D4A'
+        }
+      }
     });
     if (error) throw new Error(error.message);
-    if (!data.user) throw new Error('注册失败，请在 Supabase 后台关闭邮箱验证确认开关');
+    if (!data.user) throw new Error('注册失败，请稍后重试');
+
+    // When Supabase Confirm Email is ON, session is null until user clicks the email link
+    if (!data.session) {
+      return { user: null, deviceName: '云端多端会话', needsEmailConfirm: true };
+    }
 
     const { data: prof, error: profErr } = await supabase!
       .from('profiles')
       .upsert({
         id: data.user.id,
-        username: payload.username.trim(),
-        display_name: (payload.displayName || payload.username).trim(),
+        username: uname,
+        display_name: (payload.displayName || uname).trim(),
         avatar_emoji: payload.avatarEmoji || '🍅',
         avatar_color: payload.avatarColor || '#E85D4A',
         share_intent: true

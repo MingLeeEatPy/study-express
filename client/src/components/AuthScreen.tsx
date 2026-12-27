@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, ShieldCheck, Sparkles, TrainFront, User as UserIcon } from 'lucide-react';
 import { api } from '../lib/api';
+import { isSupabaseMode } from '../lib/supabase';
 import type { User } from '../types';
 
 const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
@@ -19,10 +20,12 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
   const [avatarColor, setAvatarColor] = useState('#E85D4A');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfoMsg('');
     setLoading(true);
     try {
       if (mode === 'login') {
@@ -32,11 +35,16 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
         const res = await api.register({
           username,
           password,
-          displayName: displayName || username,
+          displayName: displayName || username.split('@')[0],
           avatarEmoji,
           avatarColor
         });
-        onSuccess(res.user, res.deviceName);
+        if ('needsEmailConfirm' in res && res.needsEmailConfirm) {
+          setInfoMsg('✅ 验证邮件已发送到你的邮箱！请前往收件箱（或垃圾箱）点击确认链接，完成后即可回来登录。');
+          setMode('login');
+        } else if (res.user) {
+          onSuccess(res.user, res.deviceName);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败');
@@ -118,15 +126,17 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#5C6B70] mb-1.5">用户名</label>
+              <label className="block text-xs font-semibold text-[#5C6B70] mb-1.5">
+                {isSupabaseMode ? '邮箱账号' : '用户名'}
+              </label>
               <div className="relative">
                 <UserIcon className="w-4 h-4 text-[#8C989D] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="text"
+                  type={isSupabaseMode ? 'email' : 'text'}
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="例如 raymond（3–24 位字母/数字）"
+                  placeholder={isSupabaseMode ? '例如 you@qq.com（用于防刷邮箱验证）' : '例如 raymond（3–24 位字母/数字）'}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#E5DCCB] focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm"
                 />
               </div>
@@ -201,6 +211,12 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
                     />
                   ))}
                 </div>
+              </div>
+            )}
+
+            {infoMsg && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium leading-relaxed">
+                {infoMsg}
               </div>
             )}
 

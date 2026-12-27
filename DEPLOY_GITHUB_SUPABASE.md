@@ -11,8 +11,8 @@
 3. 建表与安全策略：
    - 左侧菜单点 **SQL Editor** → **New query**。
    - 打开本项目的 [`supabase/schema.sql`](./supabase/schema.sql)，全选复制粘贴进去，点右下角 **Run**（看到 `Success` 即完成）。
-4. 开启「免邮箱验证直接注册」（方便你和朋友用用户名秒注册）：
-   - 左侧菜单点 **Authentication** → **Providers** → **Email** → 关闭 **Confirm email** → 点 **Save**。
+4. 邮箱验证防刷（保持开启即可）：
+   - Supabase 默认已开启 **Confirm email**，无需改动；建议在 **Authentication → URL Configuration** 里把 **Site URL** 填成你的 GitHub Pages 网址（`https://<你的GitHub用户名>.github.io/tomato-train/`），这样点击验证邮件会自动跳回你的番茄列车。
 5. 复制 2 个公开连接密钥：
    - 左侧菜单点 **Project Settings（齿轮）** → **API**。
    - 记下 **Project URL**（`https://xxxx.supabase.co`）和 **anon public** key。
