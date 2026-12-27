@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Camera, Lock, ShieldCheck, Sparkles, TrainFront, User as UserIcon } from 'lucide-react';
 import { api } from '../lib/api';
-import { isSupabaseMode } from '../lib/supabase';
+import { isSupabaseMode, supabaseApi } from '../lib/supabase';
 import { compressAvatarFile, UserAvatar } from './UserAvatar';
 import type { User } from '../types';
 
@@ -52,6 +52,17 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败');
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOAuth = async (provider: 'github' | 'google') => {
+    setError('');
+    setLoading(true);
+    try {
+      await supabaseApi.loginWithOAuth(provider);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `${provider} 登录启动失败，请确认已在 Supabase 后台开启该登录方式`);
       setLoading(false);
     }
   };
@@ -276,7 +287,46 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
             </button>
           </form>
 
-          {mode === 'login' && (
+          {isSupabaseMode && (
+            <div className="mt-5 space-y-3">
+              <div className="relative flex items-center justify-center">
+                <div className="border-t border-[#EAE0CF] w-full" />
+                <span className="px-3 bg-[#FFFDF8] text-[11px] text-[#8A969B] whitespace-nowrap">
+                  或使用第三方账号一键登车
+                </span>
+                <div className="border-t border-[#EAE0CF] w-full" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleOAuth('github')}
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#1F2328] hover:bg-[#111316] text-white text-xs font-bold shadow-xs transition disabled:opacity-60 cursor-pointer"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                  </svg>
+                  GitHub 登录
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleOAuth('google')}
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white hover:bg-[#F7F3EB] border border-[#DFD5C3] text-[#1F2A2E] text-xs font-bold shadow-xs transition disabled:opacity-60 cursor-pointer"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                    <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
+                    <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
+                    <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                  </svg>
+                  Google 登录
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === 'login' && !isSupabaseMode && (
             <div className="mt-5 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-900/85 leading-relaxed">
               <strong>老数据已导入：</strong>Raymond 账号（用户名 <code className="px-1.5 py-0.5 bg-white rounded font-mono">raymond</code>）已导入 12/07–12/15 历史记录与 12 月计划，登录后建议在「账号安全」中修改初始密码。
             </div>

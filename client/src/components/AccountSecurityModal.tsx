@@ -16,6 +16,7 @@ import {
 import { api } from '../lib/api';
 import { mergeBackup } from '../lib/pomo';
 import { clearCustomSound, getCustomSounds, setCustomSound, SOUND_PACKS, TrainSound, type CueName } from '../lib/sound';
+import { isSupabaseMode, supabaseApi } from '../lib/supabase';
 import { compressAvatarFile, UserAvatar } from './UserAvatar';
 import type { AppState, SessionInfo, SoundPack, User } from '../types';
 
@@ -57,6 +58,7 @@ export const AccountSecurityModal: React.FC<Props> = ({
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [linkedProviders, setLinkedProviders] = useState<string[]>([]);
   const [customSounds, setCustomSoundsState] = useState(() => getCustomSounds());
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -71,6 +73,9 @@ export const AccountSecurityModal: React.FC<Props> = ({
     setMsg('');
     setErr('');
     api.listSessions().then((r) => setSessions(r.sessions)).catch(() => {});
+    if (isSupabaseMode) {
+      supabaseApi.getLinkedProviders().then(setLinkedProviders).catch(() => {});
+    }
   }, [open, user]);
 
   if (!open) return null;
@@ -339,6 +344,48 @@ export const AccountSecurityModal: React.FC<Props> = ({
                   更新密码并踢出其他设备
                 </button>
               </form>
+
+              {isSupabaseMode && (
+                <div className="p-4 rounded-2xl bg-white border border-[#EAE1D2] space-y-2.5">
+                  <div className="font-bold text-[#1F2A2E]">第三方快捷登录绑定（绑定后可一键登录，不丢数据）</div>
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        { id: 'github', name: 'GitHub 账号' },
+                        { id: 'google', name: 'Google 账号' }
+                      ] as const
+                    ).map((p) => {
+                      const bound = linkedProviders.includes(p.id);
+                      return (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#FAF6EE] border border-[#EAE0CF]"
+                        >
+                          <span className="font-semibold text-[#1F2A2E]">{p.name}</span>
+                          {bound ? (
+                            <span className="text-[11px] font-bold text-emerald-700">✓ 已绑定</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setErr('');
+                                try {
+                                  await supabaseApi.linkOAuth(p.id);
+                                } catch (e) {
+                                  setErr(e instanceof Error ? e.message : '绑定失败，请确认已在 Supabase 开启该登录方式和 Manual Linking');
+                                }
+                              }}
+                              className="px-3 py-1 rounded-lg bg-[#25363D] hover:bg-[#1A272C] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              去绑定
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <div className="font-bold text-[#1F2A2E]">已登录的设备会话（{sessions.length} 台）</div>

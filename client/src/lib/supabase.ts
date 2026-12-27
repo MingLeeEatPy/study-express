@@ -96,16 +96,19 @@ export const supabaseApi = {
     if (!prof) {
       const { data: authData } = await supabase!.auth.getUser();
       const meta = (authData.user?.user_metadata || {}) as Record<string, string>;
-      const uname = meta.username || (authData.user?.email || 'user').split('@')[0];
+      const rawName = meta.username || meta.user_name || (authData.user?.email || 'user').split('@')[0];
+      const uname = `${rawName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 18) || 'user'}_${uid.slice(0, 4)}`;
+      const oauthAvatar = meta.avatarUrl || meta.avatar_url || meta.picture || '';
+      const oauthDisplay = meta.displayName || meta.full_name || meta.name || meta.user_name || rawName;
       const { data: inserted, error: insErr } = await supabase!
         .from('profiles')
         .insert({
           id: uid,
           username: uname,
-          display_name: meta.displayName || uname,
+          display_name: oauthDisplay.slice(0, 24),
           avatar_emoji: meta.avatarEmoji || '🍅',
           avatar_color: meta.avatarColor || '#E85D4A',
-          ...(meta.avatarUrl ? { avatar_url: meta.avatarUrl } : {})
+          ...(oauthAvatar ? { avatar_url: oauthAvatar } : {})
         })
         .select('*')
         .single();
@@ -184,6 +187,33 @@ export const supabaseApi = {
     });
 
     return { user: mapProfile(prof), deviceName: '云端多端会话' };
+  },
+
+  async loginWithOAuth(provider: 'github' | 'google'): Promise<void> {
+    const { error } = await supabase!.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+      }
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  async linkOAuth(provider: 'github' | 'google'): Promise<void> {
+    const { error } = await supabase!.auth.linkIdentity({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+      }
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  async getLinkedProviders(): Promise<string[]> {
+    const { data, error } = await supabase!.auth.getUser();
+    if (error || !data.user) return [];
+    const ids = data.user.identities || [];
+    return ids.map((i) => i.provider);
   },
 
   async logout(): Promise<{ ok: boolean }> {
