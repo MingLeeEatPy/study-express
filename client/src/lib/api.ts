@@ -58,13 +58,13 @@ const localApi = {
 
   listCarriages: () => request<{ carriages: CarriageSummary[] }>('/api/carriages'),
 
-  createCarriage: (payload: { name: string; description: string; isPublic: boolean; maxSeats?: number }) =>
+  createCarriage: (payload: { name: string; description: string; isPublic: boolean; passcode?: string; maxSeats?: number }) =>
     request<{ carriage: CarriageSummary }>('/api/carriages', {
       method: 'POST',
       body: JSON.stringify(payload)
     }),
 
-  joinCarriage: (payload: { code?: string; carriageId?: string }) =>
+  joinCarriage: (payload: { code?: string; carriageId?: string; passcode?: string }) =>
     request<{ ok: boolean; carriageId: string; code: string }>('/api/carriages/join', {
       method: 'POST',
       body: JSON.stringify(payload)
@@ -76,7 +76,13 @@ const localApi = {
   getCarriage: (id: string) =>
     request<{ carriage: CarriageSummary; roster: Passenger[]; messages: CarriageMessage[] }>(`/api/carriages/${id}`),
 
-  sendCarriageMessage: (id: string, type: 'chat' | 'cheer' | 'pomo_event', content: string) =>
+  syncGroupProgress: (id: string, payload: { todayDone: number; dailyGoal: number; streak: number; progressDate: string }) =>
+    request<{ ok: boolean }>(`/api/carriages/${id}/progress`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  sendCarriageMessage: (id: string, type: 'chat' | 'cheer' | 'pomo_event' | 'nudge', content: string) =>
     request<{ message: CarriageMessage }>(`/api/carriages/${id}/messages`, {
       method: 'POST',
       body: JSON.stringify({ type, content })

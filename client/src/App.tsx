@@ -54,6 +54,7 @@ export default function App() {
 
   const [carriages, setCarriages] = useState<CarriageSummary[]>([]);
   const [activeCarriage, setActiveCarriage] = useState<CarriageSummary | null>(null);
+  const [pinnedCarriageId, setPinnedCarriageId] = useState<string | null>(() => localStorage.getItem('tt_pinned_carriage'));
   const [roster, setRoster] = useState<Passenger[]>([]);
   const [messages, setMessages] = useState<CarriageMessage[]>([]);
 
@@ -134,8 +135,12 @@ export default function App() {
         const st = await api.getState();
         setState(st.state);
         const list = await loadCarriages();
+        const pinnedId = localStorage.getItem('tt_pinned_carriage');
         const savedId = localStorage.getItem('tt_last_carriage');
-        const target = list.find((c) => c.id === savedId && c.isMember) || list.find((c) => c.isMember);
+        const target =
+          list.find((c) => c.id === pinnedId && c.isMember) ||
+          list.find((c) => c.id === savedId && c.isMember) ||
+          list.find((c) => c.isMember);
         if (target) {
           await selectCarriage(target.id);
         }
@@ -404,6 +409,19 @@ export default function App() {
       })
     );
   }, [wsConnected, user, activeCarriage, phase.kind, state?.settings?.follow, currentIntent, todayDone]);
+
+  // Sync daily progress to group progress wall whenever todayDone / dailyGoal changes
+  useEffect(() => {
+    if (!activeCarriage || !user || !state) return;
+    api
+      .syncGroupProgress(activeCarriage.id, {
+        todayDone,
+        dailyGoal: state.settings.dailyGoal || 12,
+        streak: state.streak?.current || 0,
+        progressDate: today
+      })
+      .catch(() => {});
+  }, [activeCarriage?.id, user?.id, todayDone, state?.settings?.dailyGoal, state?.streak?.current, today]);
 
   // Submit pomodoro (v2.1 + v2.3 paired kernel logic)
   const handlePomoSubmit = async (payload: {
@@ -731,13 +749,26 @@ export default function App() {
             user={user}
             carriages={carriages}
             activeCarriage={activeCarriage}
+            pinnedCarriageId={pinnedCarriageId}
             roster={roster}
             messages={messages}
+            isWorking={Boolean(state.settings.follow && phase.kind === 'work')}
+            onPinCarriage={(id) => {
+              setPinnedCarriageId(id);
+              if (id) {
+                localStorage.setItem('tt_pinned_carriage', id);
+                notify('⭐ 已设为常驻学习小组，下次打开自动登车！');
+              } else {
+                localStorage.removeItem('tt_pinned_carriage');
+                notify('已取消常驻设置');
+              }
+            }}
             onRefreshList={async () => {
               await loadCarriages();
             }}
             onSelectCarriage={selectCarriage}
             onLeaveCarriage={leaveCarriage}
+            onNotify={notify}
           />
         )}
 

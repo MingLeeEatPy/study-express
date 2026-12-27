@@ -60,6 +60,7 @@ db.exec(`
     theme TEXT NOT NULL DEFAULT 'sunlit',
     host_user_id TEXT NOT NULL,
     is_public INTEGER NOT NULL DEFAULT 1,
+    passcode TEXT NOT NULL DEFAULT '',
     max_seats INTEGER NOT NULL DEFAULT 24,
     created_at INTEGER NOT NULL,
     FOREIGN KEY (host_user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -69,6 +70,10 @@ db.exec(`
     carriage_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
     seat_no INTEGER NOT NULL,
+    today_done INTEGER NOT NULL DEFAULT 0,
+    daily_goal INTEGER NOT NULL DEFAULT 12,
+    streak INTEGER NOT NULL DEFAULT 0,
+    progress_date TEXT NOT NULL DEFAULT '',
     joined_at INTEGER NOT NULL,
     PRIMARY KEY (carriage_id, user_id),
     FOREIGN KEY (carriage_id) REFERENCES carriages(id) ON DELETE CASCADE,
@@ -88,6 +93,16 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_carriage_msgs_room ON carriage_messages(carriage_id, created_at DESC);
 `);
+
+// Safe incremental column migrations for existing local SQLite databases
+const safeAlter = (sql) => {
+  try { db.exec(sql); } catch { /* column already exists */ }
+};
+safeAlter("ALTER TABLE carriages ADD COLUMN passcode TEXT NOT NULL DEFAULT ''");
+safeAlter('ALTER TABLE carriage_members ADD COLUMN today_done INTEGER NOT NULL DEFAULT 0');
+safeAlter('ALTER TABLE carriage_members ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT 12');
+safeAlter('ALTER TABLE carriage_members ADD COLUMN streak INTEGER NOT NULL DEFAULT 0');
+safeAlter("ALTER TABLE carriage_members ADD COLUMN progress_date TEXT NOT NULL DEFAULT ''");
 
 export function defaultUserState() {
   return {

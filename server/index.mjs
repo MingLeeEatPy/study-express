@@ -77,7 +77,7 @@ function broadcastToUser(userId, data, excludeWs = null) {
 
 function getCarriageRoster(carriageId) {
   const members = db.prepare(`
-    SELECT m.user_id, m.seat_no, m.joined_at,
+    SELECT m.user_id, m.seat_no, m.joined_at, m.today_done, m.daily_goal, m.streak, m.progress_date,
            u.username, u.display_name, u.avatar_emoji, u.avatar_color, u.share_intent
     FROM carriage_members m
     JOIN users u ON u.id = m.user_id
@@ -86,9 +86,11 @@ function getCarriageRoster(carriageId) {
   `).all(carriageId);
 
   const onlineMap = carriagePresence.get(carriageId) || new Map();
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   return members.map((m) => {
     const live = onlineMap.get(m.user_id);
+    const savedDone = m.progress_date === todayStr ? Number(m.today_done || 0) : 0;
     return {
       userId: m.user_id,
       username: m.username,
@@ -100,7 +102,9 @@ function getCarriageRoster(carriageId) {
       status: live?.status || 'offline',
       mode: live?.mode || 'follow',
       intent: m.share_intent ? (live?.intent || '') : '',
-      todayDone: live?.todayDone ?? 0,
+      todayDone: live?.todayDone ?? savedDone,
+      dailyGoal: Number(m.daily_goal || 12),
+      streak: Number(m.streak || 0),
       energy: live?.energy ?? null,
       mood: live?.mood ?? null,
       updatedAt: live?.updatedAt || m.joined_at
@@ -407,6 +411,7 @@ app.get('/api/carriages', requireAuth, (req, res) => {
       hostName: c.host_name,
       hostEmoji: c.host_emoji,
       isPublic: Boolean(c.is_public),
+      hasPasscode: Boolean(c.passcode && String(c.passcode).trim()),
       maxSeats: c.max_seats,
       memberCount: c.member_count,
       onlineCount: onlineMap ? onlineMap.size : 0,
@@ -422,10 +427,14 @@ app.post('/api/carriages', requireAuth, (req, res) => {
   const name = String(req.body?.name || '').trim();
   const description = String(req.body?.description || '').trim().slice(0, 120);
   const isPublic = req.body?.isPublic !== false;
+  const passcode = isPublic ? '' : String(req.body?.passcode || '').trim().slice(0, 32);
   const maxSeats = Math.max(2, Math.min(48, Number(req.body?.maxSeats || 24)));
 
   if (!name || name.length > 30) {
     return res.status(400).json({ error: '车厢名称需在 1–30 字之间' });
+  }
+  if (!isPublic && !passcode) {
+    return res.status(400).json({ error: '私密固定小组必须设置入组暗号/密码' });
   }
 
   const id = crypto.randomUUID();
@@ -433,9 +442,9 @@ app.post('/api/carriages', requireAuth, (req, res) => {
   const now = Date.now();
 
   db.prepare(`
-    INSERT INTO carriages (id, code, name, description, theme, host_user_id, is_public, max_seats, created_at)
-    VALUES (?, ?, ?, ?, 'sunlit', ?, ?, ?, ?)
-  `).run(id, code, name, description, req.auth.user.id, isPublic ? 1 : 0, maxSeats, now);
+    INSERT INTO carriages (id, code, name, description, theme, host_user_id, is_public, passcode, max_seats, created_at)
+    VALUES (?, ?, ?, ?, 'sunlit', ?, ?, ?, ?, ?)
+  `).run(id, code, name, description, req.auth.user.id, isPublic ? 1 : 0, passcode, maxSeats, now);
 
   db.prepare(`
     INSERT INTO carriage_members (carriage_id, user_id, seat_no, joined_at)
@@ -453,6 +462,7 @@ app.post('/api/carriages', requireAuth, (req, res) => {
       hostName: req.auth.user.displayName,
       hostEmoji: req.auth.user.avatarEmoji,
       isPublic,
+      hasPasscode: Boolean(passcode),
       maxSeats,
       memberCount: 1,
       onlineCount: 0,
@@ -465,13 +475,14 @@ app.post('/api/carriages', requireAuth, (req, res) => {
 app.post('/api/carriages/join', requireAuth, (req, res) => {
   const code = String(req.body?.code || '').trim().toUpperCase();
   const carriageId = String(req.body?.carriageId || '').trim();
+  const passcode = String(req.body?.passcode || '').trim();
 
   const carriage = carriageId
     ? db.prepare('SELECT * FROM carriages WHERE id = ?').get(carriageId)
     : db.prepare('SELECT * FROM carriages WHERE code = ?').get(code);
 
   if (!carriage) {
-    return res.status(404).json({ error: '未找到该列车车厢，请检查邀请码' });
+    return res.status(404).json({ error: '未找到该列车车厢/学习小组，请检查邀请码' });
   }
 
   const existing = db.prepare('SELECT seat_no FROM carriage_members WHERE carriage_id = ? AND user_id = ?').get(
@@ -480,6 +491,9 @@ app.post('/api/carriages/join', requireAuth, (req, res) => {
   );
 
   if (!existing) {
+    if (!carriage.is_public && carriage.passcode && passcode !== carriage.passcode) {
+      return res.status(403).json({ error: '入组暗号/密码不正确！请向小组发起人核对暗号' });
+    }
     const taken = db.prepare('SELECT seat_no FROM carriage_members WHERE carriage_id = ?').all(carriage.id).map((r) => r.seat_no);
     if (taken.length >= carriage.max_seats) {
       return res.status(409).json({ error: '该车厢已满座' });
@@ -594,9 +608,26 @@ app.get('/api/carriages/:id', requireAuth, (req, res) => {
   });
 });
 
+app.post('/api/carriages/:id/progress', requireAuth, (req, res) => {
+  const carriageId = req.params.id;
+  const todayDone = Math.max(0, Number(req.body?.todayDone || 0));
+  const dailyGoal = Math.max(1, Number(req.body?.dailyGoal || 12));
+  const streak = Math.max(0, Number(req.body?.streak || 0));
+  const progressDate = String(req.body?.progressDate || '').slice(0, 10);
+
+  db.prepare(`
+    UPDATE carriage_members
+    SET today_done = ?, daily_goal = ?, streak = ?, progress_date = ?
+    WHERE carriage_id = ? AND user_id = ?
+  `).run(todayDone, dailyGoal, streak, progressDate, carriageId, req.auth.user.id);
+
+  broadcastCarriageRoster(carriageId);
+  res.json({ ok: true });
+});
+
 app.post('/api/carriages/:id/messages', requireAuth, (req, res) => {
   const carriageId = req.params.id;
-  const type = ['chat', 'cheer', 'pomo_event'].includes(req.body?.type) ? req.body.type : 'chat';
+  const type = ['chat', 'cheer', 'pomo_event', 'nudge'].includes(req.body?.type) ? req.body.type : 'chat';
   const content = String(req.body?.content || '').trim().slice(0, 200);
   if (!content) return res.status(400).json({ error: '内容不能为空' });
 

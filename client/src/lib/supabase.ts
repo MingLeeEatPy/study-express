@@ -279,6 +279,7 @@ export const supabaseApi = {
           hostName: host.display_name || '车长',
           hostEmoji: host.avatar_emoji || '🚂',
           isPublic: Boolean(c.is_public),
+          hasPasscode: Boolean(c.passcode && String(c.passcode).trim()),
           maxSeats: Number(c.max_seats || 24),
           memberCount: members.length,
           onlineCount: 0,
@@ -291,19 +292,25 @@ export const supabaseApi = {
     return { carriages: list };
   },
 
-  async createCarriage(payload: { name: string; description: string; isPublic: boolean; maxSeats?: number }): Promise<{ carriage: CarriageSummary }> {
+  async createCarriage(payload: { name: string; description: string; isPublic: boolean; passcode?: string; maxSeats?: number }): Promise<{ carriage: CarriageSummary }> {
     const uid = await getCurrentUid();
     const code = generateInviteCode();
+    const passcode = payload.isPublic ? '' : String(payload.passcode || '').trim().slice(0, 32);
+    if (!payload.isPublic && !passcode) {
+      throw new Error('私密固定小组请设置一个入组暗号/密码');
+    }
+    const insertRow: Record<string, unknown> = {
+      code,
+      name: payload.name.trim(),
+      description: payload.description.trim(),
+      host_user_id: uid,
+      is_public: payload.isPublic,
+      max_seats: payload.maxSeats || 24
+    };
+    if (passcode) insertRow.passcode = passcode;
     const { data, error } = await supabase!
       .from('carriages')
-      .insert({
-        code,
-        name: payload.name.trim(),
-        description: payload.description.trim(),
-        host_user_id: uid,
-        is_public: payload.isPublic,
-        max_seats: payload.maxSeats || 24
-      })
+      .insert(insertRow)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
@@ -313,7 +320,9 @@ export const supabaseApi = {
       carriage_id: data.id,
       user_id: uid,
       type: 'system',
-      content: `创建了「${data.name}」，欢迎各位乘客上车！邀请码：${code}`
+      content: payload.isPublic
+        ? `创建了公开车厢「${data.name}」，欢迎上车！邀请码：${code}`
+        : `创建了私密固定学习小组「${data.name}」（需凭邀请码 ${code} + 暗号入组）`
     });
 
     const list = await this.listCarriages();
@@ -321,13 +330,13 @@ export const supabaseApi = {
     return { carriage: created };
   },
 
-  async joinCarriage(payload: { code?: string; carriageId?: string }): Promise<{ ok: boolean; carriageId: string; code: string }> {
+  async joinCarriage(payload: { code?: string; carriageId?: string; passcode?: string }): Promise<{ ok: boolean; carriageId: string; code: string }> {
     const uid = await getCurrentUid();
     const q = payload.carriageId
       ? supabase!.from('carriages').select('*').eq('id', payload.carriageId).maybeSingle()
       : supabase!.from('carriages').select('*').eq('code', (payload.code || '').trim().toUpperCase()).maybeSingle();
     const { data: room, error } = await q;
-    if (error || !room) throw new Error('未找到该列车车厢，请检查邀请码');
+    if (error || !room) throw new Error('未找到该车厢/小组，请检查 6 位邀请码');
 
     const { data: existing } = await supabase!
       .from('carriage_members')
@@ -337,6 +346,14 @@ export const supabaseApi = {
       .maybeSingle();
 
     if (!existing) {
+      // Enforce passcode for private study groups
+      const requiredCode = String(room.passcode || '').trim();
+      if (!room.is_public && requiredCode) {
+        const provided = String(payload.passcode || '').trim();
+        if (provided !== requiredCode) {
+          throw new Error('暗号/密码不正确！该小组为私密固定小组，请输入正确的入组暗号');
+        }
+      }
       const { data: taken } = await supabase!.from('carriage_members').select('seat_no').eq('carriage_id', room.id);
       const used = new Set((taken || []).map((t) => t.seat_no));
       let seatNo = 1;
@@ -376,7 +393,7 @@ export const supabaseApi = {
 
     const { data: mems } = await supabase!
       .from('carriage_members')
-      .select('user_id, seat_no, joined_at, profile:profiles(username, display_name, avatar_emoji, avatar_color, share_intent)')
+      .select('*, profile:profiles(username, display_name, avatar_emoji, avatar_color, share_intent)')
       .eq('carriage_id', id)
       .order('seat_no', { ascending: true });
 
@@ -387,8 +404,10 @@ export const supabaseApi = {
       .order('created_at', { ascending: false })
       .limit(40);
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     const roster: Passenger[] = (mems || []).map((m: Record<string, unknown>) => {
       const p = (m.profile as Record<string, unknown>) || {};
+      const sameDay = String(m.progress_date || '') === todayStr;
       return {
         userId: String(m.user_id),
         username: String(p.username || ''),
@@ -400,7 +419,9 @@ export const supabaseApi = {
         status: m.user_id === uid ? 'focus' : 'offline',
         mode: 'follow',
         intent: '',
-        todayDone: 0,
+        todayDone: sameDay ? Number(m.today_done || 0) : 0,
+        dailyGoal: Number(m.daily_goal || 12),
+        streak: Number(m.streak || 0),
         energy: null,
         mood: null,
         updatedAt: new Date(String(m.joined_at)).getTime()
@@ -447,7 +468,22 @@ export const supabaseApi = {
     };
   },
 
-  async sendCarriageMessage(id: string, type: 'chat' | 'cheer' | 'pomo_event', content: string): Promise<{ message: CarriageMessage }> {
+  async syncGroupProgress(id: string, payload: { todayDone: number; dailyGoal: number; streak: number; progressDate: string }): Promise<{ ok: boolean }> {
+    const uid = await getCurrentUid();
+    await supabase!
+      .from('carriage_members')
+      .update({
+        today_done: payload.todayDone,
+        daily_goal: payload.dailyGoal,
+        streak: payload.streak,
+        progress_date: payload.progressDate
+      })
+      .eq('carriage_id', id)
+      .eq('user_id', uid);
+    return { ok: true };
+  },
+
+  async sendCarriageMessage(id: string, type: 'chat' | 'cheer' | 'pomo_event' | 'nudge', content: string): Promise<{ message: CarriageMessage }> {
     const uid = await getCurrentUid();
     const { data, error } = await supabase!
       .from('carriage_messages')

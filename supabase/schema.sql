@@ -31,6 +31,7 @@ create table if not exists public.carriages (
   theme text not null default 'sunlit',
   host_user_id uuid not null references public.profiles(id) on delete cascade,
   is_public boolean not null default true,
+  passcode text not null default '',
   max_seats integer not null default 24,
   created_at timestamptz not null default now()
 );
@@ -40,6 +41,10 @@ create table if not exists public.carriage_members (
   carriage_id uuid not null references public.carriages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   seat_no integer not null,
+  today_done integer not null default 0,
+  daily_goal integer not null default 12,
+  streak integer not null default 0,
+  progress_date text not null default '',
   joined_at timestamptz not null default now(),
   primary key (carriage_id, user_id)
 );
@@ -49,7 +54,7 @@ create table if not exists public.carriage_messages (
   id uuid primary key default gen_random_uuid(),
   carriage_id uuid not null references public.carriages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
-  type text not null default 'chat' check (type in ('chat', 'cheer', 'system', 'pomo_event')),
+  type text not null default 'chat' check (type in ('chat', 'cheer', 'system', 'pomo_event', 'nudge')),
   content text not null,
   created_at timestamptz not null default now()
 );
@@ -102,6 +107,10 @@ create policy "members_select" on public.carriage_members
 drop policy if exists "members_insert_own" on public.carriage_members;
 create policy "members_insert_own" on public.carriage_members
   for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "members_update_own" on public.carriage_members;
+create policy "members_update_own" on public.carriage_members
+  for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "members_delete_own" on public.carriage_members;
 create policy "members_delete_own" on public.carriage_members

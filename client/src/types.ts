@@ -174,6 +174,7 @@ export interface CarriageSummary {
   hostName: string;
   hostEmoji: string;
   isPublic: boolean;
+  hasPasscode?: boolean;
   maxSeats: number;
   memberCount: number;
   onlineCount: number;
@@ -194,6 +195,8 @@ export interface Passenger {
   mode: 'follow' | 'self';
   intent: string;
   todayDone: number;
+  dailyGoal?: number;
+  streak?: number;
   energy: number | null;
   mood: number | null;
   updatedAt: number;
@@ -205,7 +208,7 @@ export interface CarriageMessage {
   displayName: string;
   avatarEmoji: string;
   avatarColor: string;
-  type: 'chat' | 'cheer' | 'system' | 'pomo_event';
+  type: 'chat' | 'cheer' | 'system' | 'pomo_event' | 'nudge';
   content: string;
   createdAt: number;
 }
