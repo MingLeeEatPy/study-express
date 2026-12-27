@@ -348,11 +348,10 @@ export const AccountSecurityModal: React.FC<Props> = ({
               {isSupabaseMode && (
                 <div className="p-4 rounded-2xl bg-white border border-[#EAE1D2] space-y-2.5">
                   <div className="font-bold text-[#1F2A2E]">第三方快捷登录绑定（绑定后可一键登录，不丢数据）</div>
-                  <div className="grid sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-2">
                     {(
                       [
-                        { id: 'github', name: 'GitHub 账号' },
-                        { id: 'google', name: 'Google 账号' }
+                        { id: 'github', name: 'GitHub 账号' }
                       ] as const
                     ).map((p) => {
                       const bound = linkedProviders.includes(p.id);
