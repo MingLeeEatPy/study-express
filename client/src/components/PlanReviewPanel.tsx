@@ -465,7 +465,7 @@ export const PlanReviewPanel: React.FC<Props> = ({
                 {/* 4. Interactive 23-slot Train Capacity Table */}
                 <div className="p-3.5 rounded-2xl bg-white/85 border border-[#ECE3D4] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#1F2A2E]">四、番茄列车表（点格子划掉占用）</span>
+                    <span className="text-xs font-bold text-[#1F2A2E]">四、今日专列时刻表（点格子划掉占用）</span>
                     <span className="text-xs font-bold text-emerald-700">
                       可用 {availSlots} / {CAPACITY_SLOTS.length} 颗
                     </span>

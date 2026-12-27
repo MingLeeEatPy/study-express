@@ -76,8 +76,8 @@ export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
               <TrainFront className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight">番茄列车</h1>
-              <p className="text-xs text-white/80">独立多端 · 车厢同行</p>
+              <h1 className="text-lg font-bold tracking-tight">自习专列</h1>
+              <p className="text-xs text-white/80">Study Express · 多端同频自习</p>
             </div>
           </div>
 

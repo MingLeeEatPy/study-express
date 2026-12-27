@@ -158,9 +158,9 @@ export const CarriageView: React.FC<Props> = ({
 
   const handleNudge = async (target: Passenger) => {
     if (!activeCarriage) return;
-    await sendMsg('nudge', `📣 喊 @${target.displayName} 上车啦！番茄列车已经发车，快来一起专注～`);
+    await sendMsg('nudge', `📣 喊 @${target.displayName} 上车啦！自习专列已经发车，快来一起专注～`);
     const url = `${window.location.origin}${window.location.pathname}`;
-    const wechatText = `🚂 番茄列车发车啦！我在「${activeCarriage.name}」等你上车一起种番茄 👉 ${url}`;
+    const wechatText = `🚂 自习专列发车啦！我在「${activeCarriage.name}」等你上车一起种番茄 👉 ${url}`;
     navigator.clipboard?.writeText(wechatText).catch(() => {});
     onNotify(`📣 已向 ${target.displayName} 发送催上车提醒，并已复制微信催学文案！`);
   };

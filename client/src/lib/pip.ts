@@ -83,7 +83,7 @@ export async function enterVideoPiP(getExtra: () => { done: number; onlineCount:
     // Top time band & sign pill
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.fillText(`🍅 番茄列车  ${ph.timeBand}`, 34, 52);
+    ctx.fillText(`🚂 自习专列  ${ph.timeBand}`, 34, 52);
 
     // Sign badge
     const badgeColor = ph.color === 'alert' ? '#EE5B47' : ph.color === 'rest' ? '#34B37E' : ph.color === 'work' ? '#F5B82E' : '#8FA9B0';

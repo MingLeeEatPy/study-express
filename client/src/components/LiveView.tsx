@@ -44,7 +44,7 @@ export const LiveView: React.FC<Props> = ({
         <div className="flex items-center justify-between text-sm font-semibold">
           <div className="flex items-center gap-3">
             <span className="px-3.5 py-1.5 rounded-full bg-black/35 backdrop-blur-md">
-              🍅 番茄列车 · Study With Me
+              🚂 自习专列 · Study Express
             </span>
             <span className="px-3.5 py-1.5 rounded-full bg-black/35 backdrop-blur-md tabular-nums">
               {phase.timeBand} · {phase.band}

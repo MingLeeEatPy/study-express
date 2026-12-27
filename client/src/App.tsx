@@ -573,7 +573,7 @@ export default function App() {
     if (!localStorage.getItem(seenKey)) {
       setGuideOpen(true);
     }
-    notify(`欢迎回到番茄列车，${loggedUser.displayName}！`);
+    notify(`欢迎回到自习专列，${loggedUser.displayName}！`);
   };
 
   const handleLogout = async () => {
@@ -588,7 +588,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="min-h-dvh flex items-center justify-center text-sm text-[#5C6B70]">
-        🚂 正在连接番茄列车...
+        🚂 正在连接自习专列...
       </div>
     );
   }
@@ -610,7 +610,7 @@ export default function App() {
               <TrainFront className="w-5 h-5" />
             </div>
             <div className="hidden sm:block">
-              <div className="text-sm font-extrabold text-[#1F2A2E] leading-tight">番茄列车</div>
+              <div className="text-sm font-extrabold text-[#1F2A2E] leading-tight">自习专列 <span className="text-[10px] font-semibold text-[#8A969B]">Study Express</span></div>
               <div className="text-[10px] text-[#7A878C] flex items-center gap-1">
                 {syncStatus === 'offline' ? (
                   <><CloudOff className="w-3 h-3 text-rose-500" /> 离线</>

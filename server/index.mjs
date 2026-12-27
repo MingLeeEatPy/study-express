@@ -779,7 +779,7 @@ wss.on('connection', (ws, req) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🍅 番茄列车 v3.0 服务已启动!`);
+  console.log(`\n🚂 自习专列 · Study Express 服务已启动!`);
   console.log(`   本机访问: http://localhost:${PORT}`);
   for (const ip of getLanIps()) {
     console.log(`   iPad / 局域网访问: http://${ip}:${PORT}`);

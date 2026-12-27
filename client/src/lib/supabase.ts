@@ -30,7 +30,7 @@ function generateInviteCode(): string {
 export function defaultClientState(): AppState {
   return {
     settings: {
-      toolName: '番茄列车',
+      toolName: '自习专列',
       workMin: 25,
       restMin: 5,
       soundOn: true,
