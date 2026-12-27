@@ -19,6 +19,7 @@ import { isSupabaseMode, subscribeSupabaseCarriage, subscribeSupabaseState, type
 import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { AuthScreen } from './components/AuthScreen';
 import { CarriageView } from './components/CarriageView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LiveView } from './components/LiveView';
 import { LogView } from './components/LogView';
 import { NourishModal } from './components/NourishModal';
@@ -670,6 +671,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+        <ErrorBoundary onReset={() => setActiveNav('focus')}>
         {activeNav === 'focus' && (
           <div className="grid lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-7 lg:sticky lg:top-20">
@@ -749,6 +751,7 @@ export default function App() {
             }}
           />
         )}
+        </ErrorBoundary>
       </main>
 
       {/* Modals */}

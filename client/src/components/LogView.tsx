@@ -10,8 +10,15 @@ interface Props {
 }
 
 export const LogView: React.FC<Props> = ({ state, onJumpBackfill }) => {
+  const validDateKeys = useMemo(() => {
+    return Object.keys(state.days || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k));
+  }, [state.days]);
+
   const [selectedMonth, setSelectedMonth] = useState(() => {
-    const keys = Object.keys(state.days || {}).sort().reverse();
+    const keys = Object.keys(state.days || {})
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort()
+      .reverse();
     return keys[0] ? keys[0].slice(0, 7) : todayKey().slice(0, 7);
   });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -19,23 +26,24 @@ export const LogView: React.FC<Props> = ({ state, onJumpBackfill }) => {
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>([todayKey().slice(0, 7)]);
-    for (const k of Object.keys(state.days || {})) set.add(k.slice(0, 7));
+    for (const k of validDateKeys) set.add(k.slice(0, 7));
     return Array.from(set).sort().reverse();
-  }, [state.days]);
+  }, [validDateKeys]);
 
   const monthDays = useMemo(() => {
-    const [y, m] = selectedMonth.split('-').map(Number);
+    const parts = /^\d{4}-\d{2}$/.test(selectedMonth) ? selectedMonth.split('-').map(Number) : todayKey().slice(0, 7).split('-').map(Number);
+    const [y, m] = parts;
     const total = new Date(y, m, 0).getDate();
     const list: Array<{ key: string; day: number; count: number; minutes: number }> = [];
     for (let d = 1; d <= total; d++) {
       const key = `${y}-${pad(m)}-${pad(d)}`;
       const dd = state.days?.[key] ? ensureDay(state.days[key]) : null;
       const ks = dd ? pomoKernels(dd.pomodoros) : [];
-      const mins = ks.reduce((acc, k) => acc + kernelMinutes(k, state.settings.workMin || 25), 0);
+      const mins = ks.reduce((acc, k) => acc + kernelMinutes(k, state.settings?.workMin || 25), 0);
       list.push({ key, day: d, count: ks.length, minutes: mins });
     }
     return list;
-  }, [selectedMonth, state.days, state.settings.workMin]);
+  }, [selectedMonth, state.days, state.settings?.workMin]);
 
   const summary = useMemo(() => {
     let totalCount = 0;
@@ -50,17 +58,17 @@ export const LogView: React.FC<Props> = ({ state, onJumpBackfill }) => {
   }, [monthDays]);
 
   const diaryKeys = useMemo(() => {
-    const all = Object.keys(state.days || {})
+    const all = validDateKeys
       .filter((k) => k.startsWith(selectedMonth))
       .filter((k) => {
         const d = ensureDay(state.days[k]);
-        return d.pomodoros.length > 0 || d.plan.northStar.trim() || reviewFilledCount(d.review) > 0;
+        return d.pomodoros.length > 0 || d.plan.northStar.trim().length > 0 || reviewFilledCount(d.review) > 0;
       })
       .sort()
       .reverse();
     if (selectedDay) return all.filter((k) => k === selectedDay);
     return all;
-  }, [state.days, selectedMonth, selectedDay]);
+  }, [validDateKeys, state.days, selectedMonth, selectedDay]);
 
   const toggleExpand = (id: string) => {
     setExpandedCards((prev) => ({ ...prev, [id]: !prev[id] }));
