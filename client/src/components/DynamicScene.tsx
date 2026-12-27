@@ -334,6 +334,226 @@ export const DynamicScene: React.FC<Props> = ({ theme, isRest, isWait, progress 
         ctx.arc(w * 0.82, h * 0.22, 46, 0, Math.PI * 2);
         ctx.fill();
 
+        // === Magical Sky: Golden Snitch ===
+        const snitchX = w * 0.28 + Math.sin(t * 1.1) * (w * 0.16) + Math.cos(t * 2.3) * 18;
+        const snitchY = h * 0.26 + Math.cos(t * 1.7) * 26;
+        const snitchWing = Math.sin(t * 28) * 6;
+        ctx.save();
+        ctx.translate(snitchX, snitchY);
+        const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, 14);
+        sg.addColorStop(0, 'rgba(255, 224, 102, 0.95)');
+        sg.addColorStop(1, 'rgba(255, 210, 60, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        // Snitch wings
+        ctx.strokeStyle = 'rgba(255, 248, 220, 0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-2, -1);
+        ctx.quadraticCurveTo(-10, -7 + snitchWing, -15, -2 + snitchWing);
+        ctx.moveTo(2, -1);
+        ctx.quadraticCurveTo(10, -7 - snitchWing, 15, -2 - snitchWing);
+        ctx.stroke();
+        // Snitch golden ball
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // === Harry Potter riding flying broomstick + Snowy Owl (Hedwig) trailing behind ===
+        const flySpeed = moving ? 52 : 24;
+        const harryX = ((t * flySpeed + 120) % (w + 260)) - 130;
+        const harryY = h * 0.23 + Math.sin(t * 1.35) * 14;
+        const harryTilt = Math.cos(t * 1.35) * 0.08 - 0.04;
+
+        // Golden magic dust trail behind broom
+        for (let i = 0; i < 10; i++) {
+          const age = i * 0.1;
+          const dx = harryX - 24 - i * 9;
+          const dy = harryY + 5 + Math.sin(t * 4 + i * 0.9) * 5;
+          const alpha = (1 - age) * (0.45 + 0.35 * Math.sin(t * 7 + i));
+          ctx.fillStyle = i % 2 === 0 ? `rgba(252, 211, 77, ${alpha})` : `rgba(255, 248, 220, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(dx, dy, Math.max(0.8, 2.8 - i * 0.22), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw Harry silhouette on Nimbus broom
+        ctx.save();
+        ctx.translate(harryX, harryY);
+        ctx.rotate(harryTilt);
+
+        // Broomstick handle
+        ctx.strokeStyle = '#6B4226';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-26, 5);
+        ctx.lineTo(24, -1);
+        ctx.stroke();
+
+        // Broom twigs tail
+        ctx.fillStyle = '#B07D42';
+        ctx.beginPath();
+        ctx.moveTo(-24, 5);
+        ctx.lineTo(-40, 1);
+        ctx.lineTo(-42, 7);
+        ctx.lineTo(-39, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-26, 3);
+        ctx.lineTo(-26, 8);
+        ctx.stroke();
+
+        // Fluttering Gryffindor scarf (crimson & gold)
+        const scarfWave = Math.sin(t * 9) * 4;
+        ctx.strokeStyle = '#DC2626';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(4, -9);
+        ctx.quadraticCurveTo(-8, -11 + scarfWave * 0.6, -21, -7 + scarfWave);
+        ctx.stroke();
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -10 + scarfWave * 0.4);
+        ctx.lineTo(-10, -9 + scarfWave * 0.55);
+        ctx.moveTo(-15, -8.5 + scarfWave * 0.8);
+        ctx.lineTo(-19, -7.5 + scarfWave);
+        ctx.stroke();
+
+        // Cloak & torso silhouette (leaning forward racing the train!)
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath();
+        ctx.moveTo(-12, 2); // back robe edge fluttering
+        ctx.quadraticCurveTo(-6, -9, 5, -10);
+        ctx.lineTo(13, -4); // reaching forward
+        ctx.lineTo(8, 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Flowing cape tip
+        const capeWave = Math.sin(t * 7.5) * 3;
+        ctx.beginPath();
+        ctx.moveTo(-6, -4);
+        ctx.lineTo(-24, -1 + capeWave);
+        ctx.lineTo(-18, 4 + capeWave * 0.6);
+        ctx.lineTo(-5, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(8, -13, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle glasses glint
+        ctx.strokeStyle = 'rgba(255, 243, 176, 0.85)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(11.2, -13.2, 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Hands gripping broom
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath();
+        ctx.arc(14, -1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // === Snowy Owl (Hedwig) flying behind Harry ===
+        const owlX = harryX - 66;
+        const owlY = harryY - 12 + Math.sin(t * 2.2 - 0.8) * 8;
+        const wingFlap = Math.sin(t * 8.5) * 9;
+
+        ctx.save();
+        ctx.translate(owlX, owlY);
+
+        // Soft moonlight halo around white owl
+        const oh = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+        oh.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+        oh.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = oh;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Back wing
+        ctx.fillStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.moveTo(0, -1);
+        ctx.quadraticCurveTo(-6, -12 + wingFlap, -16, -6 + wingFlap * 1.15);
+        ctx.quadraticCurveTo(-8, -2 + wingFlap * 0.4, 0, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Owl plump white body
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8.5, 4.2, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Front wing (flapping clearly)
+        ctx.fillStyle = '#F8FAFC';
+        ctx.beginPath();
+        ctx.moveTo(-2, -1);
+        ctx.quadraticCurveTo(4, -15 + wingFlap, 10, -12 + wingFlap * 1.25);
+        ctx.quadraticCurveTo(5, -4 + wingFlap * 0.4, 3, 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tail feathers
+        ctx.fillStyle = '#F1F5F9';
+        ctx.beginPath();
+        ctx.moveTo(-7, 0);
+        ctx.lineTo(-14, -2);
+        ctx.lineTo(-13, 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Owl head & tiny amber beak + dark eye
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(7.5, -1.5, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.moveTo(10.8, -1.8);
+        ctx.lineTo(13.5, -0.8);
+        ctx.lineTo(10.8, -0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.arc(8.6, -2.1, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Occasional diagonal shooting star / spell streak
+        const starCycle = t % 7;
+        if (starCycle < 1.2) {
+          const sp = starCycle / 1.2;
+          const sx = w * 0.15 + sp * (w * 0.55);
+          const sy = h * 0.08 + sp * (h * 0.24);
+          const sg2 = ctx.createLinearGradient(sx, sy, sx - 52, sy - 22);
+          sg2.addColorStop(0, `rgba(255, 244, 196, ${(1 - sp) * 0.9})`);
+          sg2.addColorStop(1, 'rgba(255, 244, 196, 0)');
+          ctx.strokeStyle = sg2;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx - 52, sy - 22);
+          ctx.stroke();
+        }
+
         // Scottish Highlands hills + castle silhouette
         const scroll = moving ? t * 48 : 0;
         drawMountainLayer(w, h, h * 0.72, 34, 0.008, scroll * 0.3, '#171E35');
