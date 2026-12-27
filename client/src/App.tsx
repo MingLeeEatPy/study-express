@@ -4,6 +4,7 @@ import {
   Cloud,
   CloudOff,
   Dices,
+  HelpCircle,
   PictureInPicture2,
   Radio,
   ShieldCheck,
@@ -23,6 +24,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LiveView } from './components/LiveView';
 import { LogView } from './components/LogView';
 import { NourishModal } from './components/NourishModal';
+import { OnboardingModal } from './components/OnboardingModal';
 import { PlanReviewPanel } from './components/PlanReviewPanel';
 import { PomoModal } from './components/PomoModal';
 import { TrainStage } from './components/TrainStage';
@@ -51,6 +53,7 @@ export default function App() {
   const [pickedNourish, setPickedNourish] = useState<NourishItem | null>(null);
   const [liveOpen, setLiveOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const [carriages, setCarriages] = useState<CarriageSummary[]>([]);
   const [activeCarriage, setActiveCarriage] = useState<CarriageSummary | null>(null);
@@ -143,6 +146,11 @@ export default function App() {
           list.find((c) => c.isMember);
         if (target) {
           await selectCarriage(target.id);
+        }
+        // Auto-open onboarding guide once for first-time users
+        const seenKey = `tt_onboarding_v1_${me.user.id}`;
+        if (!localStorage.getItem(seenKey)) {
+          setGuideOpen(true);
         }
       } catch {
         setUser(null);
@@ -561,6 +569,10 @@ export default function App() {
     setState(st.state);
     const first = list.find((c) => c.isMember);
     if (first) await selectCarriage(first.id);
+    const seenKey = `tt_onboarding_v1_${loggedUser.id}`;
+    if (!localStorage.getItem(seenKey)) {
+      setGuideOpen(true);
+    }
     notify(`欢迎回到番茄列车，${loggedUser.displayName}！`);
   };
 
@@ -636,6 +648,16 @@ export default function App() {
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-white/80 hover:bg-white border border-[#E6DCCB] text-xs font-semibold text-[#1F2A2E] inline-flex items-center gap-1.5 cursor-pointer"
+              title="新手玩法指南"
+            >
+              <HelpCircle className="w-4 h-4 text-amber-600" />
+              <span className="hidden lg:inline">指南</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setNourishOpen(true)}
@@ -834,6 +856,17 @@ export default function App() {
         onLogout={handleLogout}
         onNotify={notify}
         onClose={() => setAccountOpen(false)}
+      />
+
+      <OnboardingModal
+        open={guideOpen}
+        onClose={(markSeen) => {
+          setGuideOpen(false);
+          if (markSeen && user) {
+            localStorage.setItem(`tt_onboarding_v1_${user.id}`, '1');
+          }
+        }}
+        onGoCarriages={() => setActiveNav('carriages')}
       />
 
       {/* Toast Notification */}
