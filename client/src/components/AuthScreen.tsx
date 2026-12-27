@@ -1,0 +1,231 @@
+import React, { useState } from 'react';
+import { Lock, ShieldCheck, Sparkles, TrainFront, User as UserIcon } from 'lucide-react';
+import { api } from '../lib/api';
+import type { User } from '../types';
+
+const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
+const COLORS = ['#E85D4A', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'];
+
+interface Props {
+  onSuccess: (user: User, deviceName: string) => void;
+}
+
+export const AuthScreen: React.FC<Props> = ({ onSuccess }) => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [avatarEmoji, setAvatarEmoji] = useState('🍅');
+  const [avatarColor, setAvatarColor] = useState('#E85D4A');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        const res = await api.login(username, password);
+        onSuccess(res.user, res.deviceName);
+      } else {
+        const res = await api.register({
+          username,
+          password,
+          displayName: displayName || username,
+          avatarEmoji,
+          avatarColor
+        });
+        onSuccess(res.user, res.deviceName);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '登录失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-dvh flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Decorative background illustration */}
+      <div
+        className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none scale-105"
+        style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/bg-work.png)` }}
+      />
+      <div className="fixed inset-0 bg-gradient-to-b from-[#FAF6EE]/70 via-[#FAF6EE]/80 to-[#FAF6EE]/95 pointer-events-none" />
+
+      <div className="relative w-full max-w-4xl grid md:grid-cols-12 rounded-3xl overflow-hidden glass-card shadow-2xl">
+        {/* Left hero panel */}
+        <div className="md:col-span-5 relative p-7 sm:p-8 flex flex-col justify-between text-white overflow-hidden min-h-[220px]">
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${import.meta.env.BASE_URL}assets/bg-work.png)` }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#19282F]/85 via-[#19282F]/45 to-[#19282F]/30" />
+
+          <div className="relative z-10 flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400/95 text-[#1F2A2E] flex items-center justify-center shadow-lg">
+              <TrainFront className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">番茄列车</h1>
+              <p className="text-xs text-white/80">独立多端 · 车厢同行</p>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-8 space-y-3">
+            <h2 className="text-2xl font-bold leading-snug">
+              按点发车，<br />和同路人一起专注。
+            </h2>
+            <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
+              iPad 与电脑实时同步，独立账号隔离保护你的日计划、复盘与番茄日记，随时加入多人自习车厢。
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                scrypt 加密与设备会话管理
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                实时多人自习车厢
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right form panel */}
+        <div className="md:col-span-7 p-7 sm:p-9 bg-[#FFFDF8]/95">
+          <div className="flex items-center gap-2 p-1 rounded-2xl bg-[#F3ECE0] mb-6">
+            <button
+              type="button"
+              onClick={() => { setMode('login'); setError(''); }}
+              className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition cursor-pointer ${
+                mode === 'login' ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D] hover:text-[#1F2A2E]'
+              }`}
+            >
+              登录账号
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('register'); setError(''); }}
+              className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition cursor-pointer ${
+                mode === 'register' ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D] hover:text-[#1F2A2E]'
+              }`}
+            >
+              注册新乘客
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#5C6B70] mb-1.5">用户名</label>
+              <div className="relative">
+                <UserIcon className="w-4 h-4 text-[#8C989D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="例如 raymond（3–24 位字母/数字）"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#E5DCCB] focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label className="block text-xs font-semibold text-[#5C6B70] mb-1.5">车厢内显示昵称</label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="在列车车厢里展示给大家的名字"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#E5DCCB] focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-[#5C6B70] mb-1.5">
+                密码 {mode === 'register' && <span className="font-normal text-[#8C989D]">（至少 8 位）</span>}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#8C989D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'login' ? '输入登录密码' : '请设置至少 8 位安全密码'}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#E5DCCB] focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm"
+                />
+              </div>
+            </div>
+
+            {mode === 'register' && (
+              <div className="p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EDE5D6] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#5C6B70]">选择你的乘客徽章</span>
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-base shadow-sm"
+                    style={{ backgroundColor: avatarColor }}
+                  >
+                    {avatarEmoji}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setAvatarEmoji(em)}
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-base transition cursor-pointer ${
+                        avatarEmoji === em ? 'bg-white ring-2 ring-amber-400 shadow-sm' : 'hover:bg-white/70'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2 pt-0.5">
+                  {COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAvatarColor(c)}
+                      className={`w-6 h-6 rounded-full transition cursor-pointer ${
+                        avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E] scale-110' : ''
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#E85D4A] to-[#F59E0B] hover:brightness-105 text-white font-semibold text-sm shadow-md shadow-amber-500/20 transition disabled:opacity-60 cursor-pointer"
+            >
+              {loading ? '正在连接列车...' : mode === 'login' ? '登车 · 进入工作台' : '创建账号并登车'}
+            </button>
+          </form>
+
+          {mode === 'login' && (
+            <div className="mt-5 p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-900/85 leading-relaxed">
+              <strong>老数据已导入：</strong>Raymond 账号（用户名 <code className="px-1.5 py-0.5 bg-white rounded font-mono">raymond</code>）已导入 12/07–12/15 历史记录与 12 月计划，登录后建议在「账号安全」中修改初始密码。
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

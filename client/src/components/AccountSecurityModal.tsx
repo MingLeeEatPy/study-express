@@ -1,0 +1,542 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Download,
+  KeyRound,
+  Laptop,
+  LogOut,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+  Upload,
+  Volume2,
+  X
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { mergeBackup } from '../lib/pomo';
+import { SOUND_PACKS, TrainSound } from '../lib/sound';
+import type { AppState, SessionInfo, SoundPack, User } from '../types';
+
+const EMOJIS = ['🍅', '🚂', '🌻', '📚', '🦊', '🐱', '🌿', '☕', '⭐', '🎯'];
+const COLORS = ['#E85D4A', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'];
+
+interface Props {
+  open: boolean;
+  user: User;
+  state: AppState;
+  lanIps: string[];
+  port: number;
+  onUserUpdated: (user: User) => void;
+  onStateUpdated: (next: AppState) => void;
+  onLogout: () => void;
+  onNotify: (msg: string) => void;
+  onClose: () => void;
+}
+
+export const AccountSecurityModal: React.FC<Props> = ({
+  open,
+  user,
+  state,
+  lanIps,
+  port,
+  onUserUpdated,
+  onStateUpdated,
+  onLogout,
+  onNotify,
+  onClose
+}) => {
+  const [tab, setTab] = useState<'profile' | 'security' | 'data' | 'prefs'>('profile');
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [avatarEmoji, setAvatarEmoji] = useState(user.avatarEmoji);
+  const [avatarColor, setAvatarColor] = useState(user.avatarColor);
+  const [shareIntent, setShareIntent] = useState(user.shareIntent);
+
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setDisplayName(user.displayName);
+    setAvatarEmoji(user.avatarEmoji);
+    setAvatarColor(user.avatarColor);
+    setShareIntent(user.shareIntent);
+    setMsg('');
+    setErr('');
+    api.listSessions().then((r) => setSessions(r.sessions)).catch(() => {});
+  }, [open, user]);
+
+  if (!open) return null;
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    setMsg('');
+    try {
+      const res = await api.updateProfile({ displayName, avatarEmoji, avatarColor, shareIntent });
+      onUserUpdated(res.user);
+      setMsg('个人资料已更新并同步到车厢');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '保存失败');
+    }
+  };
+
+  const handleChangePwd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    setMsg('');
+    try {
+      const res = await api.changePassword(curPwd, newPwd);
+      setCurPwd('');
+      setNewPwd('');
+      setMsg(res.message);
+      const s = await api.listSessions();
+      setSessions(s.sessions);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : '修改密码失败');
+    }
+  };
+
+  const revoke = async (id: string) => {
+    await api.revokeSession(id);
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    onNotify('已安全下线该设备');
+  };
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tomato-train-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify('已导出完整 JSON 备份');
+  };
+
+  const importJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      let parsed = JSON.parse(text);
+      // Support raw WorkBuddy preview storage wrapper too
+      if (parsed?.entries?.tomato_tool_v2) {
+        parsed = JSON.parse(parsed.entries.tomato_tool_v2);
+      }
+      const res = mergeBackup(state, parsed);
+      onStateUpdated(res.state);
+      setMsg(`合并导入成功：新增 ${res.newDays} 天，补充 ${res.addedPomos} 条记录（已有数据未覆盖）`);
+      onNotify(`已合并导入 ${res.addedPomos} 条记录并同步到云端`);
+    } catch {
+      setErr('JSON 文件格式无法识别，请确认是从番茄工作台导出的备份文件');
+    }
+    e.target.value = '';
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl rounded-3xl bg-[#FFFDF8] border border-[#E6DCCB] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="px-6 py-4 bg-gradient-to-r from-amber-50 to-orange-50/70 border-b border-[#EFE6D8] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-emerald-600" />
+            <div>
+              <h3 className="text-base font-bold text-[#1F2A2E]">账号安全 · 多端同步与数据</h3>
+              <p className="text-xs text-[#6B777D]">当前登录：{user.displayName} (@{user.username})</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-black/5 cursor-pointer">
+            <X className="w-5 h-5 text-[#6B777D]" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="px-6 pt-3 flex flex-wrap gap-1.5 border-b border-[#EFE6D8]">
+          {[
+            { id: 'profile', label: '乘客资料与隐私' },
+            { id: 'security', label: '密码与设备安全' },
+            { id: 'data', label: '多端访问与导入导出' },
+            { id: 'prefs', label: '计时与音效' }
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => { setTab(t.id as typeof tab); setMsg(''); setErr(''); }}
+              className={`px-3.5 py-2 text-xs font-bold border-b-2 transition cursor-pointer ${
+                tab === t.id
+                  ? 'border-[#E85D4A] text-[#E85D4A]'
+                  : 'border-transparent text-[#6B777D] hover:text-[#1F2A2E]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="p-6 overflow-y-auto space-y-4 text-xs">
+          {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">{msg}</div>}
+          {err && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium">{err}</div>}
+
+          {tab === 'profile' && (
+            <form onSubmit={saveProfile} className="space-y-4">
+              <div>
+                <label className="block font-semibold text-[#5C6B70] mb-1">车厢内显示昵称</label>
+                <input
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E5DCCB] text-sm outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#5C6B70]">乘客头像</span>
+                  <span
+                    className="w-9 h-9 rounded-2xl flex items-center justify-center text-lg shadow-sm"
+                    style={{ backgroundColor: avatarColor }}
+                  >
+                    {avatarEmoji}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setAvatarEmoji(em)}
+                      className={`w-8 h-8 rounded-xl text-base cursor-pointer ${
+                        avatarEmoji === em ? 'bg-white ring-2 ring-amber-400' : 'hover:bg-white/70'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  {COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAvatarColor(c)}
+                      className={`w-6 h-6 rounded-full cursor-pointer ${
+                        avatarColor === c ? 'ring-2 ring-offset-2 ring-[#1F2A2E]' : ''
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#EAE1D2] cursor-pointer">
+                <div>
+                  <div className="font-bold text-[#1F2A2E]">向同车厢乘客展示我的当前番茄意图</div>
+                  <div className="text-[11px] text-[#7A878C]">关闭后，他人只看到你的在线状态与今日颗数，看不到具体学习内容</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={shareIntent}
+                  onChange={(e) => setShareIntent(e.target.checked)}
+                  className="w-4 h-4 accent-amber-500"
+                />
+              </label>
+
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> 退出当前账号
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#25363D] hover:bg-[#1A272C] text-white font-bold cursor-pointer"
+                >
+                  <Check className="w-4 h-4" /> 保存资料
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'security' && (
+            <div className="space-y-5">
+              <form onSubmit={handleChangePwd} className="p-4 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-3">
+                <div className="font-bold text-[#1F2A2E] flex items-center gap-1.5">
+                  <KeyRound className="w-4 h-4 text-amber-600" /> 修改登录密码
+                </div>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="password"
+                    required
+                    value={curPwd}
+                    onChange={(e) => setCurPwd(e.target.value)}
+                    placeholder="当前密码"
+                    className="px-3 py-2 rounded-xl bg-white border border-[#E5DCCB] outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    placeholder="新密码（至少 8 位）"
+                    className="px-3 py-2 rounded-xl bg-white border border-[#E5DCCB] outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#E85D4A] text-white font-bold cursor-pointer"
+                >
+                  更新密码并踢出其他设备
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                <div className="font-bold text-[#1F2A2E]">已登录的设备会话（{sessions.length} 台）</div>
+                {sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-[#EAE1D2]"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      {s.deviceName.includes('iPad') || s.deviceName.includes('iPhone') ? (
+                        <Smartphone className="w-4 h-4 text-sky-600" />
+                      ) : (
+                        <Laptop className="w-4 h-4 text-amber-600" />
+                      )}
+                      <div>
+                        <div className="font-bold text-[#1F2A2E] flex items-center gap-1.5">
+                          <span>{s.deviceName}</span>
+                          {s.isCurrent && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">本机</span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#7A878C]">
+                          最近活跃：{new Date(s.lastSeenAt).toLocaleString('zh-CN')} · IP {s.ip || 'local'}
+                        </div>
+                      </div>
+                    </div>
+                    {!s.isCurrent && (
+                      <button
+                        type="button"
+                        onClick={() => revoke(s.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> 下线
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'data' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-sky-50/90 border border-sky-200/80 space-y-2">
+                <div className="font-bold text-sky-950">📱 iPad 与电脑同局域网实时同步地址</div>
+                <p className="text-sky-900/80">
+                  确保 iPad 与电脑连接同一个 Wi-Fi，在 iPad Safari 输入以下任意地址并用同一账号登录，即可双向毫秒级同步：
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(lanIps.length ? lanIps : ['127.0.0.1']).map((ip) => (
+                    <code key={ip} className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 font-mono font-bold text-sky-900">
+                      http://{ip}:{port}
+                    </code>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="p-4 rounded-2xl bg-white border border-[#EAE1D2] space-y-2">
+                  <div className="font-bold text-[#1F2A2E]">导出数据备份</div>
+                  <p className="text-[#6B777D]">下载你的全部日计划、复盘、番茄记录为 JSON 文件。</p>
+                  <button
+                    type="button"
+                    onClick={exportJson}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#25363D] text-white font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> 导出 JSON
+                  </button>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-[#EAE1D2] space-y-2">
+                  <div className="font-bold text-[#1F2A2E]">合并导入旧版 JSON 备份</div>
+                  <p className="text-[#6B777D]">支持旧版 WorkBuddy 导出的备份文件，自动去重合并、不覆盖现有数据。</p>
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-white font-bold cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" /> 选择 JSON 文件
+                    <input type="file" accept=".json" onChange={importJson} className="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'prefs' && (
+            <div className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-3">
+                <label className="p-3.5 rounded-2xl bg-white border border-[#EAE1D2] block">
+                  <span className="font-semibold text-[#5C6B70]">每日目标（颗）</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={23}
+                    value={state.settings.dailyGoal}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, dailyGoal: Math.max(1, Number(e.target.value) || 12) }
+                      })
+                    }
+                    className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#E5DCCB] font-bold"
+                  />
+                </label>
+                <label className="p-3.5 rounded-2xl bg-white border border-[#EAE1D2] block">
+                  <span className="font-semibold text-[#5C6B70]">自驾专注（分钟）</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={60}
+                    value={state.settings.workMin}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, workMin: Math.max(5, Number(e.target.value) || 25) }
+                      })
+                    }
+                    className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#E5DCCB] font-bold"
+                  />
+                </label>
+                <label className="p-3.5 rounded-2xl bg-white border border-[#EAE1D2] block">
+                  <span className="font-semibold text-[#5C6B70]">自驾休息（分钟）</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={state.settings.restMin}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, restMin: Math.max(1, Number(e.target.value) || 5) }
+                      })
+                    }
+                    className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#E5DCCB] font-bold"
+                  />
+                </label>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-[#1F2A2E] flex items-center gap-1.5">
+                    <Volume2 className="w-4 h-4 text-amber-600" /> 提示音风格与节奏开关
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-[#5C6B70] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.settings.soundOn}
+                      onChange={(e) =>
+                        onStateUpdated({
+                          ...state,
+                          settings: { ...state.settings, soundOn: e.target.checked }
+                        })
+                      }
+                      className="accent-amber-500 w-4 h-4"
+                    />
+                    总开关
+                  </label>
+                </div>
+
+                {/* Sound Pack selector */}
+                <div className="grid sm:grid-cols-3 gap-2">
+                  {SOUND_PACKS.map((pk) => {
+                    const active = (state.settings.soundPack || 'train') === pk.id;
+                    return (
+                      <button
+                        key={pk.id}
+                        type="button"
+                        onClick={() => {
+                          onStateUpdated({
+                            ...state,
+                            settings: { ...state.settings, soundPack: pk.id as SoundPack }
+                          });
+                          TrainSound.depart(state.settings.volume, pk.id);
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-white border-amber-400 ring-2 ring-amber-200/70 shadow-xs'
+                            : 'bg-white/60 border-[#E5DCCB] hover:bg-white'
+                        }`}
+                      >
+                        <div className="font-bold text-[#1F2A2E]">{pk.name}</div>
+                        <div className="text-[11px] text-[#7A878C] mt-0.5">{pk.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Granular cue toggle: intermediate checkpoints */}
+                <label className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#EAE1D2] cursor-pointer">
+                  <div>
+                    <div className="font-bold text-[#1F2A2E]">开启中间三道检查点提示音</div>
+                    <div className="text-[11px] text-[#7A878C]">
+                      关闭后仅保留首尾上下课铃（发车 / 到站 / 长休 / 收车），专注过程完全零打断
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.settings.soundCheckpoints !== false}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, soundCheckpoints: e.target.checked }
+                      })
+                    }
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+
+                {/* Volume slider */}
+                <div className="flex items-center gap-3">
+                  <span className="text-[#5C6B70] font-semibold shrink-0">音量 {Math.round((state.settings.volume ?? 0.55) * 100)}%</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={state.settings.volume ?? 0.55}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, volume: Number(e.target.value) }
+                      })
+                    }
+                    className="flex-1 accent-amber-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button type="button" onClick={() => TrainSound.depart(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🚂 发车铃
+                  </button>
+                  <button type="button" onClick={() => TrainSound.checkpoint(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🔔 检查点轻叮
+                  </button>
+                  <button type="button" onClick={() => TrainSound.arrive(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🛎️ 到站短休
+                  </button>
+                  <button type="button" onClick={() => TrainSound.longBreak(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🎐 长休风铃
+                  </button>
+                  <button type="button" onClick={() => TrainSound.finishDay(state.settings.volume, state.settings.soundPack || 'train')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
+                    🎉 收车庆祝
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
