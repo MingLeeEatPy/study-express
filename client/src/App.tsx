@@ -97,6 +97,7 @@ export default function App() {
   const lastStageKeyRef = useRef<string>(phase.key);
   const firedCheckpointsRef = useRef<Set<string>>(new Set());
   const activeCarriageIdRef = useRef<string | null>(null);
+  const pipExtraRef = useRef({ done: 0, onlineCount: 0, intent: '' });
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -416,6 +417,13 @@ export default function App() {
   const lastUnmatchedGo = [...todayData.pomodoros].reverse().find((p) => p.type === 'go' && !p.matched);
   const currentIntent = lastUnmatchedGo?.intent || '';
 
+  // Keep PiP window reading fresh live state on every tick (fixes frozen first-tomato intent!)
+  pipExtraRef.current = {
+    done: todayDone,
+    onlineCount: roster.filter((p) => p.online).length,
+    intent: currentIntent
+  };
+
   useEffect(() => {
     if (!activeCarriage) return;
     const status = !state?.settings?.follow
@@ -605,11 +613,7 @@ export default function App() {
   };
 
   const handleOpenPiP = async () => {
-    const res = await enterVideoPiP(() => ({
-      done: todayDone,
-      onlineCount: roster.filter((p) => p.online).length,
-      intent: currentIntent
-    }));
+    const res = await enterVideoPiP(() => pipExtraRef.current);
     if (!res.ok && res.reason) {
       notify(res.reason);
     } else {

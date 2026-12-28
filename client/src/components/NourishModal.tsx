@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Dices, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { Dices, Plus, RotateCcw, Settings2, Trash2, X } from 'lucide-react';
+import { LIBRARY_NOURISH_LIST } from '../lib/nourish';
 import type { AppState, NourishItem } from '../types';
 
 interface Props {
@@ -171,6 +172,20 @@ export const NourishModal: React.FC<Props> = ({
           </div>
         ) : (
           <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/25 text-xs">
+              <span className="text-emerald-100">📚 适合图书馆的安静滋养清单（共 {LIBRARY_NOURISH_LIST.length} 项，无尴尬大动作）</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const customs = nourish.list.filter((x) => x.custom);
+                  onUpdateNourish({ ...nourish, list: [...LIBRARY_NOURISH_LIST, ...customs], off: [] });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white font-bold shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> 一键更新
+              </button>
+            </div>
+
             <form onSubmit={addCustom} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5 text-xs">
               <div className="font-bold text-amber-300">添加自定义滋养活动</div>
               <div className="grid grid-cols-2 gap-2">

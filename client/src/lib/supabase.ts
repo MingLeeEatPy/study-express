@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppState, CarriageMessage, CarriageSummary, Passenger, SessionInfo, User } from '../types';
+import { LIBRARY_NOURISH_LIST } from './nourish';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -49,19 +50,7 @@ export function defaultClientState(): AppState {
       dur: '5',
       cat: 'all',
       off: [],
-      list: [
-        { id: 'r1', cat: 'rest', dur: '5', name: '远眺窗外', desc: '把视线放到最远的地方，让眼睛歇一会儿', tip: '1 分钟' },
-        { id: 'r2', cat: 'rest', dur: '5', name: '闭眼听一首歌', desc: '不刷手机，只听完整的一首', tip: '1 首' },
-        { id: 'r3', cat: 'rest', dur: '5', name: '慢慢喝杯温水', desc: '小口喝，感受水温，别急着回去', tip: '1 杯' },
-        { id: 'r4', cat: 'rest', dur: '5', name: '揉揉肩颈', desc: '松开一直绷着的那块，左右各几下', tip: '8 次' },
-        { id: 'r5', cat: 'rest', dur: '5', name: '闭目养神', desc: '什么都不做，只是坐着呼吸', tip: '2 分钟' },
-        { id: 'm1', cat: 'move', dur: '5', name: '原地踏步', desc: '站起来走一走，让血液活动起来', tip: '30 步' },
-        { id: 'm2', cat: 'move', dur: '5', name: '靠墙站直', desc: '后脑、肩、臀贴墙，把身子拉回来', tip: '1 分钟' },
-        { id: 'm3', cat: 'move', dur: '5', name: '深蹲几个', desc: '不用多，够把身体叫醒就行', tip: '5 个' },
-        { id: 'l1', cat: 'rest', dur: 'long', name: '下楼走一圈', desc: '离开座位，见点阳光和风', tip: '10 分钟' },
-        { id: 'l2', cat: 'rest', dur: 'long', name: '小睡一会儿', desc: '定好闹钟，安心躺下', tip: '15 分钟' },
-        { id: 'l3', cat: 'move', dur: 'long', name: '拉伸全身', desc: '从肩到腿，一处一处松开', tip: '8 分钟' }
-      ]
+      list: LIBRARY_NOURISH_LIST
     },
     _sync: { modifiedAt: Date.now(), device: 'cloud' }
   };
