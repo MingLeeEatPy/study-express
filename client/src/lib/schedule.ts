@@ -51,6 +51,20 @@ export const SEGS: ScheduleSegment[] = [
   { s: 20 * 60 + 30, c: 4 }
 ];
 
+export type ShiftId = 'day' | 'night';
+
+// Night Shift (期末通宵夜班车): 23:30 departure -> 07:30 arrival (13 focus sessions + 3 fixed 30m breaks)
+// Expressed as minutes since 00:00 (values >= 1440 represent after midnight on the next calendar morning)
+export const NIGHT_SEGS: ScheduleSegment[] = [
+  { s: 23 * 60 + 30, c: 4 }, // 23:30 - 01:30
+  { s: 25 * 60 + 30, rest: 30 }, // 01:30 - 02:00 长休
+  { s: 26 * 60, c: 4 }, // 02:00 - 04:00
+  { s: 28 * 60, rest: 30 }, // 04:00 - 04:30 长休
+  { s: 28 * 60 + 30, c: 3 }, // 04:30 - 06:00
+  { s: 30 * 60, rest: 30 }, // 06:00 - 06:30 长休
+  { s: 30 * 60 + 30, c: 2 } // 06:30 - 07:30
+];
+
 export const CYCLE = 30;
 export const FOCUS = 25;
 export const SHORT = 5;
@@ -61,7 +75,7 @@ export function pad(n: number): string {
 }
 
 export function fmtMin(m: number): string {
-  const v = Math.max(0, Math.round(m));
+  const v = ((Math.round(m) % 1440) + 1440) % 1440;
   return `${pad(Math.floor(v / 60))}:${pad(v % 60)}`;
 }
 
@@ -93,10 +107,10 @@ export function monthKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 }
 
-export function buildTimeline(): TimelineSlot[] {
+export function buildTimeline(segs: ScheduleSegment[] = SEGS): TimelineSlot[] {
   const out: TimelineSlot[] = [];
   let seq = 0;
-  SEGS.forEach((seg, gi) => {
+  segs.forEach((seg, gi) => {
     if (seg.c) {
       for (let i = 0; i < seg.c; i++) {
         const s = seg.s + i * CYCLE;
@@ -112,7 +126,8 @@ export function buildTimeline(): TimelineSlot[] {
   return out;
 }
 
-export const TL = buildTimeline();
+export const TL = buildTimeline(SEGS);
+export const NIGHT_TL = buildTimeline(NIGHT_SEGS);
 export const FIRST_MIN = TL[0].s;
 export const LAST_MIN = TL[TL.length - 1].e;
 
@@ -144,17 +159,25 @@ export const CAPACITY_SLOTS: CapacitySlot[] = (() => {
   return slots;
 })();
 
-export function phaseAt(now: Date = new Date()): PhaseInfo {
-  const cur = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
+export function phaseAt(now: Date = new Date(), shift: ShiftId = 'day'): PhaseInfo {
+  const isNight = shift === 'night';
+  const activeTL = isNight ? NIGHT_TL : TL;
+  const firstMin = activeTL[0].s;
+  let cur = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
+  // For night shift, map morning hours (00:00–11:59) onto 24:00–35:59 so timeline compares continuously
+  if (isNight && cur < 12 * 60) {
+    cur += 24 * 60;
+  }
+
   let hit: TimelineSlot | null = null;
   let next: TimelineSlot | null = null;
 
-  for (let i = 0; i < TL.length; i++) {
-    if (cur >= TL[i].s && cur < TL[i].e) {
-      hit = TL[i];
+  for (let i = 0; i < activeTL.length; i++) {
+    if (cur >= activeTL[i].s && cur < activeTL[i].e) {
+      hit = activeTL[i];
       break;
     }
-    if (TL[i].s > cur && !next) next = TL[i];
+    if (activeTL[i].s > cur && !next) next = activeTL[i];
   }
 
   if (hit) {
@@ -165,9 +188,10 @@ export function phaseAt(now: Date = new Date()): PhaseInfo {
     let color: PhaseInfo['color'];
     let label: string;
     let band: string;
+    const prefix = isNight ? '夜班 ' : '';
 
     if (hit.kind === 'work') {
-      band = `第 ${hit.seq} 节 · 工作 ${FOCUS} 分钟`;
+      band = `${prefix}第 ${hit.seq} 节 · 工作 ${FOCUS} 分钟`;
       if (elapsed < 180) {
         sign = '走起';
         color = 'rest';
@@ -178,7 +202,7 @@ export function phaseAt(now: Date = new Date()): PhaseInfo {
         sign = '行动';
         color = 'work';
       }
-      label = `第 ${hit.seq} 节 · 专注`;
+      label = `${prefix}第 ${hit.seq} 节 · 专注`;
     } else if (hit.kind === 'short') {
       sign = '到站休息';
       color = 'rest';
@@ -187,7 +211,7 @@ export function phaseAt(now: Date = new Date()): PhaseInfo {
     } else {
       sign = '长休';
       color = 'rest';
-      label = `长休 ${hit.e - hit.s} 分钟 · 深度回血`;
+      label = isNight ? `深夜长休 ${hit.e - hit.s} 分钟 · 小睡回血` : `长休 ${hit.e - hit.s} 分钟 · 深度回血`;
       band = `长休 ${hit.e - hit.s} 分钟`;
     }
 
@@ -204,7 +228,7 @@ export function phaseAt(now: Date = new Date()): PhaseInfo {
       color,
       label,
       band,
-      key: `${hit.kind}-${hit.gi}-${hit.idx}`,
+      key: `${shift}-${hit.kind}-${hit.gi}-${hit.idx}`,
       timeBand: `${fmtMin(hit.s)}–${fmtMin(hit.e)}`
     };
   }
@@ -221,12 +245,12 @@ export function phaseAt(now: Date = new Date()): PhaseInfo {
     e: 0,
     sign: '候车',
     color: 'idle',
-    label: next ? `候车 · 距离 ${fmtMin(next.s)} 发车` : `今日班次已收车 · 明天 ${fmtMin(FIRST_MIN)} 见`,
+    label: next ? `候车 · 距离 ${fmtMin(next.s)} 发车` : `本趟${isNight ? '夜班车' : '班次'}已收车 · 下班 ${fmtMin(firstMin)} 见`,
     band: next ? `候车 → ${fmtMin(next.s)} 发车` : '已收车',
-    key: `wait-${next ? `${next.gi}-${next.idx}` : 'end'}`,
+    key: `${shift}-wait-${next ? `${next.gi}-${next.idx}` : 'end'}`,
     nextStart: next ? next.s : 0,
     nextLabel: next ? fmtMin(next.s) : '',
-    timeBand: next ? `${fmtMin(next.s)} 发车` : `明天 ${fmtMin(FIRST_MIN)}`
+    timeBand: next ? `${fmtMin(next.s)} 发车` : `下班 ${fmtMin(firstMin)}`
   };
 }
 

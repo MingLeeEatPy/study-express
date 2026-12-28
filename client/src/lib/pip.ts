@@ -44,7 +44,7 @@ function stopVideoPiP() {
 }
 
 // Canvas -> captureStream -> hidden <video> -> Safari/Chrome Video PiP (works on iPadOS Safari!)
-export async function enterVideoPiP(getExtra: () => { done: number; onlineCount: number; intent: string }): Promise<PiPResult> {
+export async function enterVideoPiP(getExtra: () => { done: number; onlineCount: number; intent: string; shift?: 'day' | 'night' }): Promise<PiPResult> {
   if (isIOSDevice() && isStandalonePWA()) {
     return {
       ok: false,
@@ -61,9 +61,9 @@ export async function enterVideoPiP(getExtra: () => { done: number; onlineCount:
   if (!ctx) return { ok: false, reason: '当前浏览器不支持画布绘制' };
 
   const draw = () => {
-    const ph = phaseAt(new Date());
-    const prog = progressOf(ph);
     const extra = getExtra();
+    const ph = phaseAt(new Date(), extra.shift || 'day');
+    const prog = progressOf(ph);
 
     // Background gradient matching work/rest
     const grad = ctx.createLinearGradient(0, 0, 680, 384);

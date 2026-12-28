@@ -35,6 +35,7 @@ export interface Settings {
   volume: number;
   dailyGoal: number;
   follow: boolean;
+  shift?: 'day' | 'night';
   theme?: ThemeId;
 }
 

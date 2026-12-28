@@ -99,7 +99,12 @@ export default function App() {
   const lastStageKeyRef = useRef<string>(phase.key);
   const firedCheckpointsRef = useRef<Set<string>>(new Set());
   const activeCarriageIdRef = useRef<string | null>(null);
-  const pipExtraRef = useRef({ done: 0, onlineCount: 0, intent: '' });
+  const pipExtraRef = useRef<{ done: number; onlineCount: number; intent: string; shift: 'day' | 'night' }>({
+    done: 0,
+    onlineCount: 0,
+    intent: '',
+    shift: 'day'
+  });
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -345,7 +350,7 @@ export default function App() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = new Date();
-      const ph = phaseAt(now);
+      const ph = phaseAt(now, state?.settings?.shift || 'day');
       setPhase(ph);
 
       // Keep browser tab title reflecting live phase so breaks are hard to miss
@@ -426,7 +431,7 @@ export default function App() {
     }, 500);
 
     return () => clearInterval(timer);
-  }, [state?.settings?.follow, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.voicePromptOn, state?.settings?.restOverlayOn, state?.settings?.theme, state?.settings?.volume, state?.nourish, notify]);
+  }, [state?.settings?.follow, state?.settings?.shift, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.voicePromptOn, state?.settings?.restOverlayOn, state?.settings?.theme, state?.settings?.volume, state?.nourish, notify]);
 
   // Self-drive countdown ticker
   useEffect(() => {
@@ -460,7 +465,8 @@ export default function App() {
   pipExtraRef.current = {
     done: todayDone,
     onlineCount: roster.filter((p) => p.online).length,
-    intent: currentIntent
+    intent: currentIntent,
+    shift: state?.settings?.shift || 'day'
   };
 
   useEffect(() => {
@@ -830,6 +836,15 @@ export default function App() {
                 onToggleFollow={(follow) =>
                   updateState((prev) => ({ ...prev, settings: { ...prev.settings, follow } }))
                 }
+                onChangeShift={(shift) => {
+                  updateState((prev) => ({ ...prev, settings: { ...prev.settings, shift } }));
+                  setPhase(phaseAt(new Date(), shift));
+                  if (shift === 'night') {
+                    notify('🌙 已切换到期末夜班车（23:30–07:30），每段长休务必小睡回血！');
+                  } else {
+                    notify('☀️ 已切回白昼班次（08:30–22:30）');
+                  }
+                }}
                 onToggleSound={() =>
                   updateState((prev) => ({
                     ...prev,

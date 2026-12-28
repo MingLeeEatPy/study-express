@@ -34,6 +34,7 @@ interface Props {
   activeCarriage: CarriageSummary | null;
   roster: Passenger[];
   onToggleFollow: (follow: boolean) => void;
+  onChangeShift: (shift: 'day' | 'night') => void;
   onToggleSound: () => void;
   onChangeTheme: (theme: ThemeId) => void;
   onSelfStart: () => void;
@@ -56,6 +57,7 @@ export const TrainStage: React.FC<Props> = ({
   activeCarriage,
   roster,
   onToggleFollow,
+  onChangeShift,
   onToggleSound,
   onChangeTheme,
   onSelfStart,
@@ -388,30 +390,59 @@ export const TrainStage: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Mode Switcher */}
+        {/* Mode & Shift Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#ECE4D6]">
-          <div className="inline-flex p-1 rounded-xl bg-[#F3ECE0]">
-            <button
-              type="button"
-              onClick={() => onToggleFollow(true)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                isFollow ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D]'
-              }`}
-            >
-              跟随固定时刻表 (8:30–22:30)
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleFollow(false)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                !isFollow ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D]'
-              }`}
-            >
-              自驾番茄 (周末/假期)
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-1 rounded-xl bg-[#F3ECE0]">
+              <button
+                type="button"
+                onClick={() => onToggleFollow(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  isFollow ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D]'
+                }`}
+              >
+                固定时刻表
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleFollow(false)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  !isFollow ? 'bg-white text-[#1F2A2E] shadow-sm' : 'text-[#6B777D]'
+                }`}
+              >
+                自驾番茄
+              </button>
+            </div>
+
+            {isFollow && (
+              <div className="inline-flex p-1 rounded-xl bg-[#F3ECE0]">
+                <button
+                  type="button"
+                  onClick={() => onChangeShift('day')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    (settings.shift || 'day') === 'day' ? 'bg-white text-amber-900 shadow-sm' : 'text-[#6B777D]'
+                  }`}
+                >
+                  ☀️ 白昼 8:30–22:30
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeShift('night')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    settings.shift === 'night' ? 'bg-[#1E293B] text-amber-200 shadow-sm' : 'text-[#6B777D]'
+                  }`}
+                >
+                  🌙 夜班 23:30–7:30
+                </button>
+              </div>
+            )}
           </div>
           <span className="text-[11px] text-[#7A878C]">
-            {isFollow ? '发车/休息由外部节拍自动推进，记录权归你亲手确认' : `自驾每颗 ${settings.workMin} 分 · 休息 ${settings.restMin} 分`}
+            {isFollow
+              ? settings.shift === 'night'
+                ? '期末通宵夜班车（13节+3段长休），保护身体别硬撑'
+                : '发车/休息由外部节拍自动推进，记录权归你亲手确认'
+              : `自驾每颗 ${settings.workMin} 分 · 休息 ${settings.restMin} 分`}
           </span>
         </div>
 
