@@ -563,5 +563,31 @@ export const TrainSound = {
     const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
     fanfare.forEach((f, i) => celestaNote(ctx, bus, f, i * 0.11, 1.7, 0.2));
     pluckedString(ctx, bus, 523.25, 0.68, 2.2, 0.22);
+  },
+
+  // Warm human-like conductor voice announcement via built-in SpeechSynthesis (zero external API, works on PC & iPad Safari!)
+  speak(text: string, vol = 0.85, delayMs = 650) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.setTimeout(() => {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 0.94;
+        utter.pitch = 1.04;
+        utter.volume = Math.max(0.2, Math.min(1, vol));
+
+        const voices = window.speechSynthesis.getVoices() || [];
+        const preferred =
+          voices.find((v) => /zh[-_]CN/i.test(v.lang) && /(Xiaoxiao|Xiaoyi|Tingting|Meijia|Huihui|Kangkang|Natural|Online)/i.test(v.name)) ||
+          voices.find((v) => /zh[-_]CN/i.test(v.lang)) ||
+          voices.find((v) => /^zh/i.test(v.lang));
+        if (preferred) utter.voice = preferred;
+
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // ignore if speech synthesis is blocked
+      }
+    }, delayMs);
   }
 };

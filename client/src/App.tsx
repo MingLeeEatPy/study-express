@@ -14,8 +14,9 @@ import {
 import { api } from './lib/api';
 import { enterVideoPiP } from './lib/pip';
 import { ensureDay, nextSeq, pomoCount } from './lib/pomo';
-import { checkpointsOf, phaseAt, todayKey, type PhaseInfo } from './lib/schedule';
+import { checkpointsOf, mmss, phaseAt, todayKey, type PhaseInfo } from './lib/schedule';
 import { TrainSound } from './lib/sound';
+import { LIBRARY_NOURISH_LIST } from './lib/nourish';
 import { isSupabaseMode, subscribeSupabaseCarriage, subscribeSupabaseState, type PresencePayload } from './lib/supabase';
 import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { AuthScreen } from './components/AuthScreen';
@@ -81,6 +82,7 @@ export default function App() {
   const [liveOpen, setLiveOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [restOverlayOpen, setRestOverlayOpen] = useState(false);
 
   const [carriages, setCarriages] = useState<CarriageSummary[]>([]);
   const [activeCarriage, setActiveCarriage] = useState<CarriageSummary | null>(null);
@@ -346,29 +348,66 @@ export default function App() {
       const ph = phaseAt(now);
       setPhase(ph);
 
+      // Keep browser tab title reflecting live phase so breaks are hard to miss
+      if (state?.settings?.follow) {
+        if (ph.kind === 'short' || ph.kind === 'long') {
+          document.title = `☕ 到站休息 ${mmss(ph.remaining)} · 自习专列`;
+        } else if (ph.kind === 'work') {
+          document.title = `🚂 ${mmss(ph.remaining)} 专注中 · 自习专列`;
+        } else {
+          document.title = '自习专列 · Study Express';
+        }
+      }
+
       if (state?.settings?.follow) {
         // Stage transition cues
         if (ph.key !== lastStageKeyRef.current) {
           lastStageKeyRef.current = ph.key;
-          if (state.settings.soundOn) {
-            const vol = state.settings.volume ?? 0.55;
-            const pack = state.settings.soundPack || 'auto';
-            const th = state.settings.theme || 'sunlit';
-            if (ph.kind === 'work') {
-              TrainSound.depart(vol, pack, th);
-              notify(`🚂 ${ph.label}发车啦！`);
-            } else if (ph.kind === 'short') {
-              setPickedNourish(null);
-              TrainSound.arrive(vol, pack, th);
-              notify('🛎️ 到站短休 5 分钟，点右上角骰子抽个滋养活动');
-            } else if (ph.kind === 'long') {
-              setPickedNourish(null);
-              TrainSound.longBreak(vol, pack, th);
-              notify('🎐 进入长休时段，彻底离开屏幕回血吧');
-            } else if (ph.kind === 'wait' && !ph.nextLabel) {
-              TrainSound.finishDay(vol, pack, th);
-              notify('🎉 今日列车全线收车，辛苦啦！');
+          const vol = state.settings.volume ?? 0.55;
+          const pack = state.settings.soundPack || 'auto';
+          const th = state.settings.theme || 'sunlit';
+          const voiceOn = state.settings.voicePromptOn !== false;
+          const overlayOn = state.settings.restOverlayOn !== false;
+
+          const autoPickNourish = (dur: '5' | 'long') => {
+            const off = new Set(state.nourish?.off || []);
+            const src = state.nourish?.list?.length ? state.nourish.list : LIBRARY_NOURISH_LIST;
+            const pool = src.filter((x) => x.dur === dur && !off.has(x.id));
+            if (pool.length) {
+              setPickedNourish(pool[Math.floor(Math.random() * pool.length)]);
             }
+          };
+
+          if (ph.kind === 'work') {
+            setRestOverlayOpen(false);
+            if (state.settings.soundOn) TrainSound.depart(vol, pack, th);
+            if (voiceOn) {
+              TrainSound.speak('休息结束，列车准备发车，带着觉察开启下一颗番茄吧。', Math.min(1, vol + 0.25), 900);
+            }
+            notify(`🚂 ${ph.label}发车啦！`);
+          } else if (ph.kind === 'short') {
+            autoPickNourish('5');
+            if (overlayOn) setRestOverlayOpen(true);
+            if (state.settings.soundOn) TrainSound.arrive(vol, pack, th);
+            if (voiceOn) {
+              TrainSound.speak('到站啦！请先放下笔，这五分钟的休息很重要，快起身喝口温水、远眺窗外吧。', Math.min(1, vol + 0.25), 650);
+            }
+            notify('☕ 到站短休 5 分钟 · 先放下笔好好回血');
+          } else if (ph.kind === 'long') {
+            autoPickNourish('long');
+            if (overlayOn) setRestOverlayOpen(true);
+            if (state.settings.soundOn) TrainSound.longBreak(vol, pack, th);
+            if (voiceOn) {
+              TrainSound.speak('辛苦啦！现在进入长休时段，请彻底离开屏幕，去散步或小睡回血吧。', Math.min(1, vol + 0.25), 750);
+            }
+            notify('🎐 进入长休时段，彻底离开屏幕回血吧');
+          } else if (ph.kind === 'wait' && !ph.nextLabel) {
+            setRestOverlayOpen(false);
+            if (state.settings.soundOn) TrainSound.finishDay(vol, pack, th);
+            if (voiceOn) {
+              TrainSound.speak('今日自习专列全线收车，辛苦啦，别忘了写一下今天的复盘。', Math.min(1, vol + 0.25), 900);
+            }
+            notify('🎉 今日列车全线收车，辛苦啦！');
           }
         }
 
@@ -387,7 +426,7 @@ export default function App() {
     }, 500);
 
     return () => clearInterval(timer);
-  }, [state?.settings?.follow, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.theme, state?.settings?.volume, notify]);
+  }, [state?.settings?.follow, state?.settings?.soundOn, state?.settings?.soundPack, state?.settings?.soundCheckpoints, state?.settings?.voicePromptOn, state?.settings?.restOverlayOn, state?.settings?.theme, state?.settings?.volume, state?.nourish, notify]);
 
   // Self-drive countdown ticker
   useEffect(() => {
@@ -935,6 +974,58 @@ export default function App() {
         }}
         onGoCarriages={() => setActiveNav('carriages')}
       />
+
+      {/* Hard-to-ignore Fullscreen Rest Takeover Card (5+25 core!) */}
+      {restOverlayOpen && (phase.kind === 'short' || phase.kind === 'long') && (
+        <div className="fixed inset-0 z-50 bg-[#153027]/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF8] text-[#1F2A2E] p-7 text-center shadow-2xl space-y-5 border border-emerald-200/80">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">
+              {phase.kind === 'long' ? '🎐 进入长休回血' : '☕ 到站短休 · 请先放下笔'}
+            </div>
+
+            <div className="tabular-nums text-6xl font-black text-emerald-700 tracking-tight leading-none">
+              {mmss(phase.remaining)}
+            </div>
+
+            <p className="text-xs text-[#5C6B70] leading-relaxed">
+              番茄钟的核心是 <b>5 + 25</b>，而不是 25 + 5。<br />
+              这 {phase.kind === 'long' ? '段长休' : ' 5 分钟'}的真正离屏休息，决定了下一颗的专注质量。
+            </p>
+
+            {pickedNourish && (
+              <div className="p-4 rounded-2xl bg-[#FAF6EE] border border-[#EAE0CF] space-y-1">
+                <div className="text-2xl">{pickedNourish.cat === 'move' ? '💪' : '☕'}</div>
+                <div className="text-base font-extrabold text-[#1F2A2E]">{pickedNourish.name}</div>
+                <div className="text-xs text-[#6B777D]">{pickedNourish.desc}</div>
+                <div className="text-[11px] font-bold text-emerald-700 pt-0.5">建议：{pickedNourish.tip}</div>
+              </div>
+            )}
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const dur = phase.kind === 'long' ? 'long' : '5';
+                  const off = new Set(state.nourish?.off || []);
+                  const src = state.nourish?.list?.length ? state.nourish.list : LIBRARY_NOURISH_LIST;
+                  const pool = src.filter((x) => x.dur === dur && !off.has(x.id) && x.id !== pickedNourish?.id);
+                  if (pool.length) setPickedNourish(pool[Math.floor(Math.random() * pool.length)]);
+                }}
+                className="px-4 py-3 rounded-xl bg-[#F3ECE0] hover:bg-[#E8DEC9] text-[#1F2A2E] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Dices className="w-4 h-4 text-emerald-700" /> 换一个
+              </button>
+              <button
+                type="button"
+                onClick={() => setRestOverlayOpen(false)}
+                className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md cursor-pointer"
+              >
+                我知道了，先去休息 ☕
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (

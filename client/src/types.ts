@@ -30,6 +30,8 @@ export interface Settings {
   soundOn: boolean;
   soundPack?: SoundPack;
   soundCheckpoints?: boolean;
+  voicePromptOn?: boolean;
+  restOverlayOn?: boolean;
   volume: number;
   dailyGoal: number;
   follow: boolean;

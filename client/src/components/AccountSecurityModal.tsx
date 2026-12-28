@@ -590,6 +590,48 @@ export const AccountSecurityModal: React.FC<Props> = ({
                   />
                 </label>
 
+                {/* Human Voice Conductor Announcement (5+25 core!) */}
+                <label className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/75 border border-emerald-200/80 cursor-pointer">
+                  <div>
+                    <div className="font-bold text-emerald-950">🎙️ 人声报站提醒（强烈推荐）</div>
+                    <div className="text-[11px] text-emerald-900/75">
+                      到站/发车时用中文温柔播报「请放下笔去休息 5 分钟」，比纯铃声更难忽略
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.settings.voicePromptOn !== false}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, voicePromptOn: e.target.checked }
+                      })
+                    }
+                    className="w-4 h-4 accent-emerald-600"
+                  />
+                </label>
+
+                {/* Fullscreen Rest Takeover Reminder */}
+                <label className="flex items-center justify-between p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 cursor-pointer">
+                  <div>
+                    <div className="font-bold text-amber-950">☕ 到站自动弹出休息提醒卡</div>
+                    <div className="text-[11px] text-amber-900/75">
+                      番茄钟的核心是 5+25，到站时全屏提醒并自动抽一个图书馆安静滋养活动
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.settings.restOverlayOn !== false}
+                    onChange={(e) =>
+                      onStateUpdated({
+                        ...state,
+                        settings: { ...state.settings, restOverlayOn: e.target.checked }
+                      })
+                    }
+                    className="w-4 h-4 accent-amber-500"
+                  />
+                </label>
+
                 {/* Volume slider */}
                 <div className="flex items-center gap-3">
                   <span className="text-[#5C6B70] font-semibold shrink-0">音量 {Math.round((state.settings.volume ?? 0.55) * 100)}%</span>
@@ -624,6 +666,19 @@ export const AccountSecurityModal: React.FC<Props> = ({
                   </button>
                   <button type="button" onClick={() => TrainSound.finishDay(state.settings.volume, state.settings.soundPack || 'auto', state.settings.theme || 'sunlit')} className="px-3 py-1.5 rounded-xl bg-white border border-[#E5DCCB] hover:border-amber-400 font-semibold cursor-pointer">
                     🎉 试听收车庆祝
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      TrainSound.speak(
+                        '到站啦！请先放下笔，这五分钟的休息很重要，快喝口温水、远眺窗外吧。',
+                        Math.min(1, (state.settings.volume ?? 0.6) + 0.25),
+                        0
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                  >
+                    🎙️ 试听休息人声
                   </button>
                 </div>
 
