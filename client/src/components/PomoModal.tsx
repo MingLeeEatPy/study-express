@@ -93,7 +93,7 @@ export const PomoModal: React.FC<Props> = ({
               🍅 记一笔番茄 · 第 {seqNumber} 颗
             </h3>
             <p className="text-xs text-[#6B777D] mt-0.5">
-              节拍自动走，但每一颗由你亲手确认，避免虚假繁荣
+              先觉察此刻身心状态，再带着清晰意图出发
             </p>
           </div>
           <button
@@ -179,58 +179,111 @@ export const PomoModal: React.FC<Props> = ({
             />
           </div>
 
-          {/* Energy & Mood 1-10 selectors */}
-          <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8]">
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-[#5C6B70] mb-1.5">
-                <span>🔋 身心电量</span>
-                <span className="text-amber-700">{energy} / 10</span>
-              </div>
-              <div className="grid grid-cols-10 gap-1">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setEnergy(n)}
-                    className={`h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      energy === n
-                        ? 'bg-emerald-500 text-white shadow-sm scale-105'
-                        : n <= energy
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-white text-[#8A969B] border border-[#EAE1D2]'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Energy & Mood 1-10 mindful selectors with clear range guides */}
+          {(() => {
+            const energyMeta =
+              energy <= 3
+                ? { label: '很累 · 建议先休息', cls: 'text-rose-700 bg-rose-100', btn: 'bg-rose-500 text-white shadow-sm scale-105', fill: 'bg-rose-100 text-rose-800' }
+                : energy <= 5
+                  ? { label: '略疲惫 · 做轻量任务', cls: 'text-amber-800 bg-amber-100', btn: 'bg-amber-500 text-white shadow-sm scale-105', fill: 'bg-amber-100 text-amber-800' }
+                  : energy <= 7
+                    ? { label: '平稳 · 按部就班推进', cls: 'text-emerald-800 bg-emerald-100', btn: 'bg-emerald-500 text-white shadow-sm scale-105', fill: 'bg-emerald-100 text-emerald-800' }
+                    : { label: '充沛 · 适合啃硬骨头', cls: 'text-teal-800 bg-teal-100', btn: 'bg-teal-600 text-white shadow-sm scale-105', fill: 'bg-teal-100 text-teal-800' };
 
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-[#5C6B70] mb-1.5">
-                <span>😊 愉悦值</span>
-                <span className="text-amber-700">{mood} / 10</span>
+            const moodMeta =
+              mood <= 3
+                ? { label: '低落/烦躁 · 温柔一点', cls: 'text-rose-700 bg-rose-100', btn: 'bg-rose-500 text-white shadow-sm scale-105', fill: 'bg-rose-100 text-rose-800' }
+                : mood <= 5
+                  ? { label: '平淡/抗拒 · 先启动5分钟', cls: 'text-amber-800 bg-amber-100', btn: 'bg-amber-500 text-white shadow-sm scale-105', fill: 'bg-amber-100 text-amber-800' }
+                  : mood <= 7
+                    ? { label: '舒适平静 · 稳定专注', cls: 'text-emerald-800 bg-emerald-100', btn: 'bg-emerald-500 text-white shadow-sm scale-105', fill: 'bg-emerald-100 text-emerald-800' }
+                    : { label: '轻盈愉悦 · 状态超棒', cls: 'text-orange-800 bg-orange-100', btn: 'bg-orange-500 text-white shadow-sm scale-105', fill: 'bg-orange-100 text-orange-800' };
+
+            return (
+              <div className="space-y-3 p-3.5 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8]">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#5C6B70]">
+                    <span>🔋 身心电量</span>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${energyMeta.cls}`}>
+                      {energy} / 10 · {energyMeta.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-10 gap-1">
+                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setEnergy(n)}
+                        className={`h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          energy === n
+                            ? energyMeta.btn
+                            : n <= energy
+                              ? energyMeta.fill
+                              : 'bg-white text-[#8A969B] border border-[#EAE1D2]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#8A969B] px-0.5">
+                    <span>1–3 很累/去休息</span>
+                    <span>4–5 略累/轻量</span>
+                    <span>6–7 平稳</span>
+                    <span>8–10 充沛/攻坚</span>
+                  </div>
+
+                  {energy <= 3 && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 flex flex-wrap items-center justify-between gap-2">
+                      <span>🌿 此刻电量过低，硬撑容易低效烦躁，建议先歇一个番茄回血。</span>
+                      {type === 'go' && (
+                        <button
+                          type="button"
+                          onClick={() => setIntent('先休息一颗番茄回血（闭目/散步/喝水）')}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold shrink-0 cursor-pointer"
+                        >
+                          设为休息番茄
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-[#EAE0CF]">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#5C6B70]">
+                    <span>😊 愉悦值</span>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${moodMeta.cls}`}>
+                      {mood} / 10 · {moodMeta.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-10 gap-1">
+                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setMood(n)}
+                        className={`h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          mood === n
+                            ? moodMeta.btn
+                            : n <= mood
+                              ? moodMeta.fill
+                              : 'bg-white text-[#8A969B] border border-[#EAE1D2]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#8A969B] px-0.5">
+                    <span>1–3 低落/焦虑</span>
+                    <span>4–5 平淡/抗拒</span>
+                    <span>6–7 平静</span>
+                    <span>8–10 愉悦享受</span>
+                  </div>
+                </div>
               </div>
-              <div className="grid grid-cols-10 gap-1">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setMood(n)}
-                    className={`h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      mood === n
-                        ? 'bg-amber-500 text-white shadow-sm scale-105'
-                        : n <= mood
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-white text-[#8A969B] border border-[#EAE1D2]'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           <div className="p-3 rounded-2xl bg-[#FAF6EE] border border-[#EFE6D8] space-y-2 text-xs text-[#5C6B70]">
             <div className="flex flex-wrap items-center justify-between gap-2">
